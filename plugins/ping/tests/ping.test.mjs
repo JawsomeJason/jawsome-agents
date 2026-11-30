@@ -200,32 +200,38 @@ test('a skipped PR is left out of the top-level post', () => {
   assert.equal(p.actions.find((a) => a.kind === 'send').args.message, `${link(1)}: Title 1`);
 });
 
-test('one top-level ask per day: later PRs and the SME line reply in today\'s thread', () => {
+test('an unrelated PR on a day with an existing ask is a new top-level post', () => {
   const today = [{ ts: sec('2030-01-15T13:00:00Z'), user: 'UME', text: `- ${link(9)}: Title 9\n- ${link(8)}: Title 8` }];
-  const p = plan([pr(1, { reviewRequests: [{ login: 'alice' }] })], today);
-  const sends = p.actions.filter((a) => a.kind === 'send');
+  const a = plan([pr(1, { reviewRequests: [{ login: 'alice' }] })], today).actions;
+  assert.equal(a[0].args.thread_ts, undefined);
+  assert.equal(a[1].threadTsFrom, a[0].id);
+});
+
+test('a child of a PR linked in an existing thread replies in that thread, with its SME line', () => {
+  const h = [{ ts: sec('2030-01-15T13:00:00Z'), user: 'UME', text: `${link(9)}: Title 9` }];
+  const child = pr(1, { baseBranch: 'feat/9', parent: 9, reviewRequests: [{ login: 'alice' }] });
+  const sends = plan([child], h).actions;
   assert.equal(sends.length, 2);
-  for (const s of sends) {
-    assert.equal(s.args.thread_ts, today[0].ts);
-    assert.equal(s.args.reply_broadcast, false);
-    assert.equal(s.threadTsFrom, undefined);
-  }
+  for (const s of sends) assert.equal(s.args.thread_ts, h[0].ts);
 });
 
-test('a post about one PR today is that PR\'s thread, not the day\'s ask', () => {
-  const today = [{ ts: sec('2030-01-15T13:00:00Z'), user: 'UME', text: `${link(9)}: Title 9` }];
-  assert.equal(plan([pr(1)], today).actions[0].args.thread_ts, undefined);
+test('a PR in the batch joins the thread of a stack relative, above or below it', () => {
+  const h = pinged(1);
+  const mid = pr(2, { branch: 'b', baseBranch: 'feat/1', parent: 1 });
+  const top = pr(3, { branch: 'c', baseBranch: 'b', parent: 2 });
+  const sends = plan([mid, top], h).actions;
+  assert.equal(sends.length, 1);
+  assert.equal(sends[0].args.thread_ts, h[0].ts);
+  const base = pr(4, { branch: 'feat/4' });
+  assert.equal(plan([base, pr(5, { baseBranch: 'feat/4' })], pinged(5)).actions.find((x) => x.kind === 'send').args.thread_ts, pinged(5)[0].ts);
 });
 
-test('an ask from another day, or another user, does not count as today', () => {
-  const old = [{ ts: sec('2030-01-14T13:00:00Z'), user: 'UME', text: link(9) }, { ts: sec('2030-01-15T13:00:00Z'), user: 'UOTHER', text: link(8) }];
-  assert.equal(plan([pr(1)], old).actions[0].args.thread_ts, undefined);
-});
-
-test('"today" follows the config timezone', () => {
-  // 03:00Z on the 15th is still the 14th in New York.
-  const h = [{ ts: sec('2030-01-15T03:00:00Z'), user: 'UME', text: link(9) }];
-  assert.equal(plan([pr(1)], h).actions[0].args.thread_ts, undefined);
+test('related and unrelated PRs in one run split: a reply, and one new post for the rest', () => {
+  const h = pinged(9);
+  const a = plan([pr(1, { baseBranch: 'feat/9', parent: 9 }), pr(2), pr(3)], h).actions;
+  assert.equal(a[0].args.thread_ts, h[0].ts);
+  assert.equal(a[1].args.thread_ts, undefined);
+  assert.deepEqual(a[1].pr, ['org/web#2', 'org/web#3']);
 });
 
 test('stack: base-first block with fixed header', () => {
