@@ -11,7 +11,7 @@ A review ask posted by hand drifts in format, lands outside its thread and pings
 Set up once: copy [config.example.json](references/config.example.json) to a private path outside any repo and fill it in. [Every key](references/config.md).
 
 1. Pick the mode. Preview unless the request clearly says to post. A preview sends nothing and passes `--dry-run`.
-2. Fetch the channel history from the chat connector. Read the channel with the oldest bound set to 90 days ago, paging until it is covered. Then read the thread of every message that has replies.
+2. Fetch the channel history from the chat connector. Read the channel with the oldest bound set to 48 hours ago, paging until it is covered. Then read the thread of every message that has replies.
 3. Save it as one JSON array of messages. Each message keeps `ts`, `user`, `text` and `thread_ts`, plus a `replies` array of the same shape for its thread. Do not edit the text.
 4. Run `node scripts/ping.mjs --history <file> [--config <file>] [--pr <ref>]... [--dry-run]`. A `<ref>` is a pull request URL or `repo#number`. With no `--pr` it takes the user's open pull requests in the configured repos. It writes the plan, prints a preview and prints the plan path. [Plan shape](references/schemas/ping.schema.json).
 5. Show the preview. Preview mode ends here.
