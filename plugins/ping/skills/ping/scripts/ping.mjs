@@ -169,54 +169,65 @@ export function offHours(now, config) {
 
 const ref = (pr) => `${pr.repo}#${pr.number}`;
 
-// A list of pull requests; a post about one pull request is that pull request's own thread.
-const isPrAsk = (m) => (m.text?.match(/\/pull\/\d+/g) ?? []).length >= 2;
-
-// The configured user's first top-level pull request ask today (in the config timezone), or null.
-export function todaysThread(history, config, now) {
-  const today = localParts(now, config.timezone).date;
-  const m = history
-    .filter((m) => m.user === config.user && (!m.thread_ts || m.thread_ts === m.ts) && isPrAsk(m) && localParts(new Date(tsMs(m.ts)), config.timezone).date === today)
-    .sort((a, b) => tsMs(a.ts) - tsMs(b.ts))[0];
-  return m?.ts ?? null;
-}
+// Pull requests above and below `pr` in its stack, within the batch.
+const stackOf = (pr, prs) => {
+  const up = (p) => prs.find((q) => q !== p && q.repo === p.repo && q.branch === p.baseBranch);
+  const out = [];
+  for (let p = up(pr); p && !out.includes(p); p = up(p)) out.push(p);
+  const down = (p) => prs.filter((c) => c !== p && up(c) === p && !out.includes(c)).forEach((c) => (out.push(c), down(c)));
+  down(pr);
+  return out;
+};
 
 const parentUrl = (pr) => pr.url.replace(/\/pull\/\d+/, `/pull/${pr.parent}`);
+
+// The thread a new ask belongs in: where a pull request in its stack is already linked, or null for a new top-level post.
+export function relatedThread(pr, prs, history, config) {
+  const stack = stackOf(pr, prs);
+  const relatives = [pr, ...stack].flatMap((p) => (p.parent ? [{ url: parentUrl(p) }] : [])).concat(stack);
+  for (const r of relatives) {
+    const t = findThread(history, config, r);
+    if (t) return t.ts;
+  }
+  return null;
+}
 
 export function buildPlan({ prs, history, config, now = new Date(), dryRun = false }) {
   const actions = [];
   const add = (a) => actions.push({ id: `a${actions.length + 1}`, ...a });
   const base = { channel_id: config.channel, reply_broadcast: false };
   const multi = new Set(prs.map((p) => p.repo)).size > 1;
-  const fresh = [];
+  const fresh = new Map(); // related thread ts (or null for a new top-level post) -> pull requests
   for (const pr of prs) {
     const thread = findThread(history, config, pr);
     const d = decide(pr, thread, config);
     const parentOut = d.post && pr.parent && !prs.some((p) => p.repo === pr.repo && p.number === pr.parent) && !findThread(history, config, { url: parentUrl(pr) });
     if (parentOut) add({ kind: 'skip', pr: ref(pr), reason: `parent #${pr.parent} not pinged` });
     else if (d.skip) add({ kind: 'skip', pr: ref(pr), reason: d.skip });
-    else if (d.post) fresh.push(pr);
+    else if (d.post) {
+      const ts = relatedThread(pr, prs, history, config);
+      fresh.set(ts, [...(fresh.get(ts) ?? []), pr]);
+    }
     else if (d.needsReply) {
       add({ kind: 'needs-reply', pr: ref(pr), channel_id: config.channel, thread_ts: thread.ts, question: { user: d.needsReply.user, ts: d.needsReply.ts, text: d.needsReply.text }, changed: d.changed });
     } else {
       add({ kind: 'send', pr: ref(pr), args: { ...base, thread_ts: thread.ts, message: repingText(pr, d.reping, config, multi) } });
     }
   }
-  if (fresh.length) {
-    // One top-level ask per day: later PRs join today's thread, and the SME lines go in the same thread.
-    const daily = todaysThread(history, config, now);
-    const freshMulti = new Set(fresh.map((p) => p.repo)).size > 1;
-    add({ kind: 'send', pr: fresh.map(ref), args: { ...base, unfurl_app_links: true, ...(daily ? { thread_ts: daily } : {}), message: topLevelText(fresh, config) } });
+  // Unrelated asks in one thread get missed, so only a related follow-up joins a thread; the rest share one new post.
+  for (const [thread, group] of fresh) {
+    const freshMulti = new Set(group.map((p) => p.repo)).size > 1;
+    add({ kind: 'send', pr: group.map(ref), args: { ...base, unfurl_app_links: true, ...(thread ? { thread_ts: thread } : {}), message: topLevelText(group, config) } });
     const topId = actions.at(-1).id;
     const groups = new Map();
-    for (const pr of fresh) {
+    for (const pr of group) {
       const ids = pendingSlackIds(pr, config);
       if (ids.length) groups.set(ids.join(','), [...(groups.get(ids.join(',')) ?? []), pr]);
     }
-    for (const [key, group] of groups) {
-      const args = { ...base, message: smeLine(key.split(','), group.map((p) => label(p, freshMulti))) };
+    for (const [key, sme] of groups) {
+      const args = { ...base, message: smeLine(key.split(','), sme.map((p) => label(p, freshMulti))) };
       // A new top-level post has no timestamp until it is sent, so the agent supplies thread_ts from action topId.
-      add(daily ? { kind: 'send', pr: group.map(ref), args: { ...args, thread_ts: daily } } : { kind: 'send', pr: group.map(ref), threadTsFrom: topId, args });
+      add(thread ? { kind: 'send', pr: sme.map(ref), args: { ...args, thread_ts: thread } } : { kind: 'send', pr: sme.map(ref), threadTsFrom: topId, args });
     }
   }
   const hold = offHours(now, config);

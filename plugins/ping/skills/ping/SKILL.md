@@ -8,6 +8,8 @@ compatibility: Requires Node.js 20 or later and the gh CLI signed in to the code
 
 A review ask posted by hand drifts in format, lands outside its thread and pings twice. The script decides and words every message, so the agent only fetches and sends. [Why each rule exists](references/rules.md).
 
+Threading: a pull request replies in an existing thread only when it, or a pull request in its stack, is already linked there. Any other ask is a new top-level post, even on a day with earlier asks.
+
 Set up once: copy [config.example.json](references/config.example.json) to a private path outside any repo and fill it in. [Every key](references/config.md).
 
 1. Pick the mode. Preview unless the request clearly says to post. A preview sends nothing and passes `--dry-run`.
