@@ -48,14 +48,18 @@ test('one PR: link, title, linked ticket from the branch; no greeting', () => {
 });
 
 test('ticket: not repeated when in the title, plain without a base URL, absent without a key', () => {
-  assert.equal(topLevelText([pr(1, { title: 'ABC-12 fix' })], config), `${link(1)}: ABC-12 fix`);
-  assert.equal(topLevelText([pr(1, { title: 'fix ABC-12' })], { ...config, ticketBaseUrl: undefined }), `${link(1)}: fix ABC-12`);
+  assert.equal(topLevelText([pr(1, { title: 'ABC-12 fix' })], config), `${link(1)}: Fix (<https://t.example/browse/ABC-12|ABC-12>)`);
+  assert.equal(topLevelText([pr(1, { title: 'fix ABC-12' })], { ...config, ticketBaseUrl: undefined }), `${link(1)}: Fix (ABC-12)`);
+  assert.equal(
+    topLevelText([pr(1, { title: 'feat(ui): add RooButton to replace the legacy Button; ABC-7' })], config),
+    `${link(1)}: Add RooButton to replace the legacy Button (<https://t.example/browse/ABC-7|ABC-7>)`,
+  );
   assert.equal(topLevelText([pr(1, { branch: 'ABC-9' })], { ...config, ticketBaseUrl: undefined }), `${link(1)}: Title 1 (ABC-9)`);
   assert.equal(topLevelText([pr(1)], config), `${link(1)}: Title 1`);
 });
 
 test('titles are escaped for the chat markup', () => {
-  assert.match(topLevelText([pr(1, { title: 'a <b> & c' })], config), /a &lt;b&gt; &amp; c/);
+  assert.match(topLevelText([pr(1, { title: 'a <b> & c' })], config), /A &lt;b&gt; &amp; c/);
 });
 
 test('several PRs: one top-level post with a bullet each', () => {
@@ -197,7 +201,7 @@ test('a skipped PR is left out of the top-level post', () => {
 });
 
 test('one top-level ask per day: later PRs and the SME line reply in today\'s thread', () => {
-  const today = [{ ts: sec('2030-01-15T13:00:00Z'), user: 'UME', text: link(9) }];
+  const today = [{ ts: sec('2030-01-15T13:00:00Z'), user: 'UME', text: `- ${link(9)}: Title 9\n- ${link(8)}: Title 8` }];
   const p = plan([pr(1, { reviewRequests: [{ login: 'alice' }] })], today);
   const sends = p.actions.filter((a) => a.kind === 'send');
   assert.equal(sends.length, 2);
@@ -206,6 +210,11 @@ test('one top-level ask per day: later PRs and the SME line reply in today\'s th
     assert.equal(s.args.reply_broadcast, false);
     assert.equal(s.threadTsFrom, undefined);
   }
+});
+
+test('a post about one PR today is that PR\'s thread, not the day\'s ask', () => {
+  const today = [{ ts: sec('2030-01-15T13:00:00Z'), user: 'UME', text: `${link(9)}: Title 9` }];
+  assert.equal(plan([pr(1)], today).actions[0].args.thread_ts, undefined);
 });
 
 test('an ask from another day, or another user, does not count as today', () => {

@@ -27,10 +27,17 @@ export function ticketOf(pr, config) {
 
 const label = (pr, multiRepo) => `<${pr.url}|${multiRepo ? shortRepo(pr.repo) : ''}#${pr.number}>`;
 
+// A commit-style title reads as a sentence: no `type(scope):` prefix, no ticket key (it is linked after), capitalized.
+export function plainTitle(title, key) {
+  let t = title.replace(/^[a-z]+(\([^)]*\))?!?:\s*/, '');
+  if (key) t = t.split(key).join('').replace(/^[\s\[\]:;,-]+|[\s\[\]:;,-]+$/g, '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 export function prLine(pr, config, multiRepo) {
   const key = ticketOf(pr, config);
-  let line = `${label(pr, multiRepo)}: ${esc(pr.title)}`;
-  if (key && !pr.title.includes(key)) {
+  let line = `${label(pr, multiRepo)}: ${esc(plainTitle(pr.title, key))}`;
+  if (key) {
     const link = config.ticketBaseUrl ? `<${config.ticketBaseUrl}${key}|${key}>` : key;
     line += ` (${link})`;
   }
@@ -162,7 +169,8 @@ export function offHours(now, config) {
 
 const ref = (pr) => `${pr.repo}#${pr.number}`;
 
-const isPrAsk = (m) => /\/pull\/\d+/.test(m.text ?? '');
+// A list of pull requests; a post about one pull request is that pull request's own thread.
+const isPrAsk = (m) => (m.text?.match(/\/pull\/\d+/g) ?? []).length >= 2;
 
 // The configured user's first top-level pull request ask today (in the config timezone), or null.
 export function todaysThread(history, config, now) {
