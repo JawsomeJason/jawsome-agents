@@ -198,7 +198,7 @@ export function buildPlan({ prs, history, config, now = new Date(), dryRun = fal
     // One top-level ask per day: later PRs join today's thread, and the SME lines go in the same thread.
     const daily = todaysThread(history, config, now);
     const freshMulti = new Set(fresh.map((p) => p.repo)).size > 1;
-    add({ kind: 'send', pr: fresh.map(ref), args: { ...base, ...(daily ? { thread_ts: daily } : {}), message: topLevelText(fresh, config) } });
+    add({ kind: 'send', pr: fresh.map(ref), args: { ...base, unfurl_app_links: true, ...(daily ? { thread_ts: daily } : {}), message: topLevelText(fresh, config) } });
     const topId = actions.at(-1).id;
     const groups = new Map();
     for (const pr of fresh) {
