@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { buildPlan, findThread, offHours, repingText, smeLine, topLevelText } from '../skills/ping/scripts/ping.mjs';
 
@@ -272,4 +277,46 @@ test('self-check: a signature or an unlinked reference throws', () => {
   const leaky = { ...config, ticketBaseUrl: undefined, ticketRegex: 'b#\\d+' };
   assert.throws(() => plan([pr(1, { branch: 'b#77' })], [], leaky), /not a link/);
   assert.doesNotThrow(() => plan([pr(1, { title: 'Fix #12 crash' })]));
+});
+
+const split = { ...config, channels: { 'org/api': 'C2' } };
+const apiPr = (n, o = {}) => pr(n, { repo: 'org/api', url: `https://git.example/org/api/pull/${n}`, ...o });
+const apiLink = (n) => `<https://git.example/org/api/pull/${n}|#${n}>`;
+
+test('channels: each repo posts to its own channel, the rest to the default', () => {
+  const sends = plan([pr(1), apiPr(2), pr(3, { reviewRequests: [{ login: 'alice' }] })], { C1: [], C2: [] }, split).actions;
+  assert.deepEqual(sends.map((a) => a.args.channel_id), ['C1', 'C1', 'C2']);
+  assert.deepEqual(sends[0].pr, ['org/web#1', 'org/web#3']);
+  assert.equal(sends[1].threadTsFrom, sends[0].id);
+  assert.equal(plan([pr(1)], [], split).channel, undefined);
+});
+
+test('channels: a plain array is the default channel history; other channels start empty', () => {
+  const h = pinged(1);
+  assert.match(plan([pr(1)], h, split).actions[0].reason, /nothing changed/);
+  assert.equal(plan([apiPr(2)], [{ ...h[0], text: `${apiLink(2)}: Title 2` }], split).actions[0].kind, 'send');
+});
+
+test('channels: threads and dedupe use only the PR channel history', () => {
+  const asked = [{ ts: sec('2030-01-12T12:00:00Z'), user: 'UME', text: `${apiLink(2)}: Title 2`, replies: [{ ts: sec('2030-01-13T00:00:00Z'), user: 'UA', text: 'why?' }] }];
+  const a = plan([apiPr(2), pr(1)], { C1: [], C2: asked }, split).actions;
+  assert.equal(a.find((x) => x.pr === 'org/api#2').kind, 'needs-reply');
+  assert.equal(a.find((x) => x.pr === 'org/api#2').channel_id, 'C2');
+  // the same ask sitting in the other channel's history does not count
+  const wrong = plan([apiPr(2)], { C1: asked, C2: [] }, split).actions;
+  assert.equal(wrong[0].kind, 'send');
+  assert.equal(wrong[0].args.thread_ts, undefined);
+});
+
+test('channels: held actions keep their channel', () => {
+  const night = new Date('2030-01-16T03:00:00Z');
+  const c = { ...split, hours: { start: '08:30', end: '17:30', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] } };
+  assert.deepEqual(plan([pr(1), apiPr(2)], { C1: [], C2: [] }, c, night).actions.map((a) => a.channel_id), ['C1', 'C2']);
+});
+
+test('the script runs when reached through a symlink', () => {
+  const script = fileURLToPath(new URL('../skills/ping/scripts/ping.mjs', import.meta.url));
+  const link = join(mkdtempSync(join(tmpdir(), 'ping-')), 'ping.mjs');
+  symlinkSync(script, link);
+  assert.match(execFileSync('node', [link, '--help'], { encoding: 'utf8' }), /^usage: ping\.mjs/);
 });

@@ -2,7 +2,7 @@
 // Decides which review-ask messages to post. It never calls the chat service: the agent saves channel history as JSON,
 // this script reads it with the pull request data and writes a plan of actions the agent sends verbatim.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -192,10 +192,35 @@ export function relatedThread(pr, prs, history, config) {
   return null;
 }
 
-export function buildPlan({ prs, history, config, now = new Date(), dryRun = false }) {
+// The channel a pull request's ask goes to: its repo's entry in `channels`, else the default `channel`.
+export const channelOf = (pr, config) => config.channels?.[pr.repo] ?? config.channel;
+
+// History is an object keyed by channel id. A plain array is the default channel's history, kept for older callers.
+const historyOf = (history, channel, config) => (Array.isArray(history) ? (channel === config.channel ? history : []) : history[channel] ?? []);
+
+// A stack never spans channels: its pull requests share a repo, and a repo maps to one channel.
+export function buildPlan({ prs: allPrs, history: allHistory, config, now = new Date(), dryRun = false }) {
   const actions = [];
-  const add = (a) => actions.push({ id: `a${actions.length + 1}`, ...a });
-  const base = { channel_id: config.channel, reply_broadcast: false };
+  const add = (a) => {
+    const id = `a${actions.length + 1}`;
+    actions.push({ id, ...a });
+    return id;
+  };
+  for (const channel of new Set(allPrs.map((p) => channelOf(p, config)))) {
+    const prs = allPrs.filter((p) => channelOf(p, config) === channel);
+    planChannel({ prs, history: historyOf(allHistory, channel, config), config, channel, add });
+  }
+  const hold = offHours(now, config);
+  const final = hold
+    ? actions.map((a) => (a.kind === 'send' ? { id: a.id, kind: 'hold', pr: a.pr, channel_id: a.args.channel_id, reason: hold, message: a.args.message } : a.kind === 'needs-reply' ? { ...a, kind: 'hold', reason: hold } : a))
+    : actions;
+  const plan = { generatedAt: now.toISOString(), dryRun, actions: final };
+  selfCheck(plan, allPrs);
+  return plan;
+}
+
+function planChannel({ prs, history, config, channel, add }) {
+  const base = { channel_id: channel, reply_broadcast: false };
   const multi = new Set(prs.map((p) => p.repo)).size > 1;
   const fresh = new Map(); // related thread ts (or null for a new top-level post) -> pull requests
   for (const pr of prs) {
@@ -209,7 +234,7 @@ export function buildPlan({ prs, history, config, now = new Date(), dryRun = fal
       fresh.set(ts, [...(fresh.get(ts) ?? []), pr]);
     }
     else if (d.needsReply) {
-      add({ kind: 'needs-reply', pr: ref(pr), channel_id: config.channel, thread_ts: thread.ts, question: { user: d.needsReply.user, ts: d.needsReply.ts, text: d.needsReply.text }, changed: d.changed });
+      add({ kind: 'needs-reply', pr: ref(pr), channel_id: channel, thread_ts: thread.ts, question: { user: d.needsReply.user, ts: d.needsReply.ts, text: d.needsReply.text }, changed: d.changed });
     } else {
       add({ kind: 'send', pr: ref(pr), args: { ...base, thread_ts: thread.ts, message: repingText(pr, d.reping, config, multi) } });
     }
@@ -217,8 +242,7 @@ export function buildPlan({ prs, history, config, now = new Date(), dryRun = fal
   // Unrelated asks in one thread get missed, so only a related follow-up joins a thread; the rest share one new post.
   for (const [thread, group] of fresh) {
     const freshMulti = new Set(group.map((p) => p.repo)).size > 1;
-    add({ kind: 'send', pr: group.map(ref), args: { ...base, unfurl_app_links: true, ...(thread ? { thread_ts: thread } : {}), message: topLevelText(group, config) } });
-    const topId = actions.at(-1).id;
+    const topId = add({ kind: 'send', pr: group.map(ref), args: { ...base, unfurl_app_links: true, ...(thread ? { thread_ts: thread } : {}), message: topLevelText(group, config) } });
     const groups = new Map();
     for (const pr of group) {
       const ids = pendingSlackIds(pr, config);
@@ -230,13 +254,6 @@ export function buildPlan({ prs, history, config, now = new Date(), dryRun = fal
       add(thread ? { kind: 'send', pr: sme.map(ref), args: { ...args, thread_ts: thread } } : { kind: 'send', pr: sme.map(ref), threadTsFrom: topId, args });
     }
   }
-  const hold = offHours(now, config);
-  const final = hold
-    ? actions.map((a) => (a.kind === 'send' ? { id: a.id, kind: 'hold', pr: a.pr, reason: hold, message: a.args.message } : a.kind === 'needs-reply' ? { ...a, kind: 'hold', reason: hold } : a))
-    : actions;
-  const plan = { generatedAt: now.toISOString(), dryRun, channel: config.channel, actions: final };
-  selfCheck(plan, prs);
-  return plan;
 }
 
 // Every pull request reference must be a link, and no text may carry a client signature.
@@ -261,9 +278,9 @@ export function preview(plan) {
     .map((a) => {
       if (a.kind === 'skip') return `skip  ${a.pr}: ${a.reason}`;
       if (a.kind === 'hold') return `hold  ${[a.pr].flat().join(', ')}: ${a.reason}`;
-      if (a.kind === 'needs-reply') return `needs-reply  ${a.pr}: thread ${a.thread_ts}, "${a.question.text}"`;
+      if (a.kind === 'needs-reply') return `needs-reply  ${a.channel_id} ${a.pr}: thread ${a.thread_ts}, "${a.question.text}"`;
       const where = a.args.thread_ts ? `thread ${a.args.thread_ts}` : a.threadTsFrom ? `thread of ${a.threadTsFrom}` : 'top-level';
-      return `send  ${where}\n${a.args.message.replace(/^/gm, '      ')}`;
+      return `send  ${a.args.channel_id} ${where}\n${a.args.message.replace(/^/gm, '      ')}`;
     })
     .join('\n');
 }
@@ -332,11 +349,12 @@ function main(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opt.dryRun = true;
+    else if (a === '--help') opt.help = true;
     else if (a === '--pr') opt.pr.push(argv[++i]);
     else if (a.startsWith('--')) opt[a.slice(2)] = argv[++i];
     else throw new Error(`unexpected argument ${a}`);
   }
-  if (opt.help) return console.log('usage: ping.mjs --history history.json [--config ping.json] [--pr ref]... [--pr-data prs.json] [--out plan.json] [--dry-run]');
+  if (opt.help) return console.log('usage: ping.mjs --history history.json (a JSON array, or an object keyed by channel id) [--config ping.json] [--pr ref]... [--pr-data prs.json] [--out plan.json] [--dry-run]');
   const configPath = opt.config ?? process.env.PING_CONFIG ?? defaultConfigPath();
   const config = JSON.parse(readFileSync(configPath, 'utf8'));
   for (const k of ['channel', 'user', 'repos']) if (!config[k]) throw new Error(`config is missing "${k}"`);
@@ -357,7 +375,8 @@ function main(argv) {
   console.log(`\nplan: ${out}${plan.dryRun ? ' (dry run: nothing may be sent)' : ''}`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// The installed copy is reached through a symlink, so compare real paths.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     main(process.argv.slice(2));
   } catch (e) {
