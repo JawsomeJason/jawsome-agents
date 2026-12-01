@@ -1,5 +1,6 @@
 {
   "channel": "C0000000000",
+  "channels": { "example-org/api": "C0000000001" },
   "user": "U0000000001",
   "repos": ["example-org/web", "example-org/api"],
   "reviewers": {
