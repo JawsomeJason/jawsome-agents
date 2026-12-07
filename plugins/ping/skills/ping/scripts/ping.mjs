@@ -220,7 +220,7 @@ export function buildPlan({ prs: allPrs, history: allHistory, config, now = new 
 }
 
 function planChannel({ prs, history, config, channel, add }) {
-  const base = { channel_id: channel, reply_broadcast: false };
+  const base = { channel_id: channel, reply_broadcast: false, unfurl_app_links: false };
   const multi = new Set(prs.map((p) => p.repo)).size > 1;
   const fresh = new Map(); // related thread ts (or null for a new top-level post) -> pull requests
   for (const pr of prs) {
@@ -242,7 +242,7 @@ function planChannel({ prs, history, config, channel, add }) {
   // Unrelated asks in one thread get missed, so only a related follow-up joins a thread; the rest share one new post.
   for (const [thread, group] of fresh) {
     const freshMulti = new Set(group.map((p) => p.repo)).size > 1;
-    const topId = add({ kind: 'send', pr: group.map(ref), args: { ...base, unfurl_app_links: true, ...(thread ? { thread_ts: thread } : {}), message: topLevelText(group, config) } });
+    const topId = add({ kind: 'send', pr: group.map(ref), args: { ...base, ...(thread ? { thread_ts: thread } : {}), message: topLevelText(group, config) } });
     const groups = new Map();
     for (const pr of group) {
       const ids = pendingSlackIds(pr, config);

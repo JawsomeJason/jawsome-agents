@@ -100,9 +100,8 @@ test('SME lines group PRs by reviewer set, thread under the top-level post, skip
   assert.equal(sends[1].args.message, `<@UA> or <@UB>, ${link(1)} and ${link(2)} need SME`);
   assert.equal(sends[2].args.message, `<@UA>, ${link(3)} needs SME`);
   assert.ok(sends.every((s) => s.args.reply_broadcast === false));
-  // the ask shows GitHub's rich previews; SME lines repeat its links, so they stay plain
-  assert.equal(sends[0].args.unfurl_app_links, true);
-  assert.ok(sends.slice(1).every((s) => s.args.unfurl_app_links === undefined));
+  // no link previews: the ask is one line, and the GitHub and Jira cards bury it
+  assert.ok(sends.every((s) => s.args.unfurl_app_links === false));
 });
 
 test('team review request maps through its slug', () => {
