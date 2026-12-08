@@ -86,12 +86,19 @@ function bulletSteps(block) {
 }
 
 function boldLeadSteps(lines) {
+  const found = splitParagraphs(lines, false);
+  return found.steps.length ? found : splitParagraphs(lines, true);
+}
+
+/** Bold-lead paragraphs and bullets are steps; with `plain`, every other paragraph is one too, for a playbook written as prose. */
+function splitParagraphs(lines, plain) {
   const intro = [];
   const steps = [];
   let para = [];
   const flush = () => {
     if (para.length && /^\*\*.+?\*\*/.test(para[0])) steps.push(para.join('\n'));
     else if (para.length && LIST_ITEM_START.test(para[0])) bulletSteps(para).forEach((item) => steps.push(item));
+    else if (para.length && plain && !HEADING.test(para[0])) steps.push(para.join('\n'));
     else intro.push(...para);
     para = [];
   };

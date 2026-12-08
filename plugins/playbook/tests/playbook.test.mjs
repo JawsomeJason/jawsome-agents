@@ -752,3 +752,15 @@ test('a playbook written as bullets takes each bullet as a step, so edit lines c
   assert.doesNotMatch(r.stdout, /outside a numbered step/);
   assert.equal(w.run(['check']).stdout.includes('outside a numbered step'), false);
 });
+
+test('a playbook written as plain paragraphs takes each paragraph as a step', () => {
+  const w = world({
+    files: {
+      'playbooks/prose.md': '---\nextends:\nwhen: w\n---\n\nPull before you start.\n\nOpen PRs ready, never as a draft.\n',
+      'playbooks/prose-tweak.md': '---\nextends: prose\nwhen: w\n---\n\n- **Replace** "Open PRs ready, never as a draft." Open PRs as drafts.\n',
+    },
+  });
+  const r = w.run(['compute', 'prose']);
+  assert.match(r.stdout, /1\. Pull before you start\.   \[prose\]\n2\. ~~Open PRs ready, never as a draft\.~~ Open PRs as drafts\./);
+  assert.equal(w.run(['check']).stdout.includes('outside a numbered step'), false);
+});
