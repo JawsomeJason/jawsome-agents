@@ -14,7 +14,7 @@ Copy `skills/ping/references/config.example.json` to a private path outside any 
 
 ## Use
 
-Ask to preview or post review asks. A preview is the default: it prints each action and sends nothing.
+Ask to ping or post review asks and it posts them. Ask to preview, or pass `--dry-run`, and it prints each action and sends nothing.
 
 ## Develop
 

@@ -28,7 +28,7 @@
     {
       "name": "playbook",
       "description": "Extends pstack's poteto-mode playbooks with team and personal playbook files, ordered by their extends chains, delivers shared packs of them to any repo, and validates them against each pstack release.",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "source": "./plugins/playbook",
       "skills": [
         "./skills/playbook",
@@ -102,7 +102,7 @@
     {
       "name": "ping",
       "description": "Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice; a script decides every message and the agent sends it verbatim.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "source": "./plugins/ping",
       "skills": [
         "./skills/ping"

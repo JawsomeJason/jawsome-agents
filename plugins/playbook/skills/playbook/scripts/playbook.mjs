@@ -32,6 +32,7 @@ const CHANGE_VERB = /^\s*(?:[-*]|\d+\.)\s+\*\*(?:After|Before|Replace|In)\*\*/;
 const CHANGE_LIKE = /^\s*(?:[-*]|\d+\.)\s+\*\*(\w+)\*\*\s*"/;
 const LIST_ITEM = /^\s*(?:[-*]|\d+\.)\s+(.*)$/;
 const NUMBERED_STEP = /^\d+\.\s(.*)$/;
+const LIST_ITEM_START = /^[-*]\s+/;
 const HEADING = /^#{1,6}\s+(.+)$/;
 
 const FAILURES = {
@@ -74,12 +75,23 @@ function numberedSteps(lines) {
   return { intro: intro.join('\n'), steps: steps.map((s) => s.join('\n').trimEnd()) };
 }
 
+/** One step per bullet in a block, so a playbook written as bullets can take edit lines. */
+function bulletSteps(block) {
+  const items = [];
+  for (const line of block) {
+    if (LIST_ITEM_START.test(line)) items.push([line.replace(LIST_ITEM_START, '')]);
+    else items.at(-1).push(line);
+  }
+  return items.map((item) => item.join('\n'));
+}
+
 function boldLeadSteps(lines) {
   const intro = [];
   const steps = [];
   let para = [];
   const flush = () => {
     if (para.length && /^\*\*.+?\*\*/.test(para[0])) steps.push(para.join('\n'));
+    else if (para.length && LIST_ITEM_START.test(para[0])) bulletSteps(para).forEach((item) => steps.push(item));
     else intro.push(...para);
     para = [];
   };
