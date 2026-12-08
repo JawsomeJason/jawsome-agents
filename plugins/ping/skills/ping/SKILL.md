@@ -1,6 +1,6 @@
 ---
 name: ping
-description: Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice. A script decides every message from pull request data and channel history, and the agent sends each one verbatim. Use when asked to ping, post or ask for reviews on pull requests, to re-ping after changes, or to preview pings. Previews by default and sends only when asked to post.
+description: Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice. A script decides every message from pull request data and channel history, and the agent sends each one verbatim. Use when asked to ping, post or ask for reviews on pull requests, to re-ping after changes, or to preview pings. Posts when asked to ping and previews only when asked to preview or dry-run.
 compatibility: Requires Node.js 20 or later and the gh CLI signed in to the code host. Needs a chat connector with read-channel, read-thread and send-message operations.
 ---
 
@@ -12,12 +12,12 @@ Threading: a pull request replies in an existing thread only when it, or a pull 
 
 Set up once: copy [config.example.json](references/config.example.json) to a private path outside any repo and fill it in. [Every key](references/config.md).
 
-1. Pick the mode. Preview unless the request clearly says to post. A preview sends nothing and passes `--dry-run`.
+1. Pick the mode. Post unless the request says preview or dry run. The script's readiness, hours and double-ping checks already decide what may go out, so no one needs to read the plan first. A preview sends nothing and passes `--dry-run`.
 2. Work out the channels the run needs: for each pull request, its repo's entry in the config's `channels`, else `channel`. Fetch each channel's history from the chat connector. Read it with the oldest bound set to 48 hours ago, paging until it is covered. Then read the thread of every message that has replies.
 3. Save one JSON object keyed by channel id. Each value is that channel's array of messages. Each message keeps `ts`, `user`, `text` and `thread_ts`, plus a `replies` array of the same shape for its thread. Do not edit the text. A plain array also works and means the default `channel` only.
 4. Run `node scripts/ping.mjs --history <file> [--config <file>] [--pr <ref>]... [--dry-run]`. A `<ref>` is a pull request URL or `repo#number`. With no `--pr` it takes the user's open pull requests in the configured repos. It writes the plan, prints a preview and prints the plan path. [Plan shape](references/schemas/ping.schema.json).
-5. Show the preview. Preview mode ends here.
-6. Post mode: go through `actions` in order.
+5. Print the preview. In preview mode stop here. Otherwise carry on without waiting.
+6. Post mode, the default: go through `actions` in order.
    - `send`: call the connector's send-message operation with `args` exactly as given. Each action carries its own `channel_id`, so one run can post to several channels. Add nothing and edit nothing. If it has `threadTsFrom`, first set `args.thread_ts` to the timestamp the send for that action id returned.
    - `skip`: send nothing and report the reason.
    - `hold`: send nothing and report that the hours rule held it.

@@ -98,14 +98,15 @@ test('show by any member of a family prints the root family and says which membe
   }
 });
 
-test('a playbook with no numbered steps takes each bold-lead paragraph as a step', () => {
+test('a playbook with no numbered steps takes each bold-lead paragraph and each bullet as a step', () => {
   const r = world().run(['compute', 'opening-a-pr']);
   assert.equal(r.stdout, `# opening-a-pr (web · acme-eng · pstack 1.0.0)
 
 1. **Commits.** Commit in small units.   [opening-a-pr]
 2. Sign every commit.   [opening-a-pr-tester]
 3. **Titles.** Use a typed subject line. Keep it short. Name the scope.   [opening-a-pr ~ opening-a-pr-tester]
-4. **Readiness.** Open every PR ready.   [opening-a-pr]
+4. A bullet under the titles stays outside every step.   [opening-a-pr]
+5. **Readiness.** Open every PR ready.   [opening-a-pr]
 
 Family: opening-a-pr (pstack), opening-a-pr-tester (user)
 
@@ -737,4 +738,29 @@ test('check fails an edit line whose bold word is not a verb, instead of reading
   assert.match(r.stdout, /swap\.md:7: \*\*after\*\* is not an edit verb/);
   assert.doesNotMatch(r.stdout, /swap\.md:8:/);
   assert.match(w.run(['show', 'babysit']).stdout, /No steps/);
+});
+
+test('a playbook written as bullets takes each bullet as a step, so edit lines can anchor on one', () => {
+  const w = world({
+    files: {
+      'playbooks/bullets.md': '---\nextends:\nwhen: w\n---\n\n- Pull before you start.\n\n- Never merge without a review.\n',
+      'playbooks/bullets-tweak.md': '---\nextends: bullets\nwhen: w\n---\n\n- **Replace** "Never merge without a review." Merge once a review approves.\n',
+    },
+  });
+  const r = w.run(['compute', 'bullets']);
+  assert.match(r.stdout, /1\. Pull before you start\.   \[bullets\]\n2\. ~~Never merge without a review\.~~ Merge once a review approves\./);
+  assert.doesNotMatch(r.stdout, /outside a numbered step/);
+  assert.equal(w.run(['check']).stdout.includes('outside a numbered step'), false);
+});
+
+test('a playbook written as plain paragraphs takes each paragraph as a step', () => {
+  const w = world({
+    files: {
+      'playbooks/prose.md': '---\nextends:\nwhen: w\n---\n\nPull before you start.\n\nOpen PRs ready, never as a draft.\n',
+      'playbooks/prose-tweak.md': '---\nextends: prose\nwhen: w\n---\n\n- **Replace** "Open PRs ready, never as a draft." Open PRs as drafts.\n',
+    },
+  });
+  const r = w.run(['compute', 'prose']);
+  assert.match(r.stdout, /1\. Pull before you start\.   \[prose\]\n2\. ~~Open PRs ready, never as a draft\.~~ Open PRs as drafts\./);
+  assert.equal(w.run(['check']).stdout.includes('outside a numbered step'), false);
 });
