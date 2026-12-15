@@ -116,6 +116,12 @@
       "skills": [
         "./skills/orca-unwind"
       ]
+    },
+    {
+      "name": "claudecode-styles",
+      "description": "Output styles for Claude Code. Sectioned Brief gives the answer first, then short headed sections of one-line bullets for a reader who scans.",
+      "version": "0.1.0",
+      "source": "./plugins/claudecode-styles"
     }
   ]
 }

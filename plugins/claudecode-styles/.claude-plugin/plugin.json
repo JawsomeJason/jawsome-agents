@@ -1,0 +1,11 @@
+{
+  "name": "claudecode-styles",
+  "description": "Output styles for Claude Code. Sectioned Brief gives the answer first, then short headed sections of one-line bullets for a reader who scans.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Jason Featheringham",
+    "email": "jason@jawsomejason.com"
+  },
+  "license": "MIT",
+  "outputStyles": "./output-styles/"
+}
