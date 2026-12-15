@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "audit.mjs --json output",
+  "type": "object",
+  "properties": {
+    "config": { "type": "string" },
+    "transcripts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "string" },
+          "startedBy": { "type": "string", "description": "Dispatch id of a worker transcript found with --workers." },
+          "role": { "enum": ["coordinator", "worker"] },
+          "starts": { "type": "integer" },
+          "startsWithAnyBreak": { "type": "integer" },
+          "rules": { "type": "object", "additionalProperties": { "type": "object", "properties": { "applicable": { "type": "integer" }, "broke": { "type": "integer" }, "rate": { "type": ["number", "null"] } } } },
+          "escalations": { "type": "integer" },
+          "terminalNotFound": { "type": "integer" },
+          "lost": { "type": "integer" },
+          "corrections": { "type": "integer" },
+          "correctionsByRule": { "type": "object" },
+          "correctionList": { "type": "array", "items": { "type": "object", "properties": { "ts": { "type": "string" }, "rule": { "type": "string" }, "text": { "type": "string" } } } },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ts": { "type": ["string", "null"] },
+                "dispatchId": { "type": ["string", "null"] },
+                "placement": { "type": "string" },
+                "worktree": { "type": ["string", "null"] },
+                "model": { "type": ["string", "null"] },
+                "effort": { "type": ["string", "null"] },
+                "kind": { "type": ["string", "null"] },
+                "primary": { "type": "boolean" },
+                "outcome": { "enum": ["started", "failed", "backgrounded", "unknown"] },
+                "report": { "type": ["string", "null"] },
+                "breaks": { "type": "array", "items": { "type": "string" } },
+                "flags": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

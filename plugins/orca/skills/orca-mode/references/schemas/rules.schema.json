@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "orca-mode model table and settings, read by every script",
+  "type": "object",
+  "properties": {
+    "kinds": {
+      "type": "object",
+      "description": "Kind of task to the model and effort a worker for it gets.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["model", "effort"],
+        "properties": { "model": { "type": "string" }, "effort": { "type": "string" }, "for": { "type": "string" } }
+      }
+    },
+    "briefMustInclude": { "type": "array", "items": { "type": "string" }, "description": "Text every worker brief must contain." },
+    "headroom": {
+      "type": "object",
+      "properties": {
+        "command": { "type": "string", "description": "Prints ok as its last line when the machine can take another session." },
+        "intervalSeconds": { "type": "number", "description": "Gap between the two readings." },
+        "environments": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Environment name or id to a local command that reads its headroom." }
+      }
+    },
+    "probes": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Name to a command that exits 0 when a service answers on that environment." }
+  }
+}

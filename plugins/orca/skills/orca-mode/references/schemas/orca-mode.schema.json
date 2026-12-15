@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "orca-mode.mjs --json output, one shape per verb",
+  "oneOf": [
+    { "title": "role", "type": "object", "required": ["role"], "properties": { "role": { "enum": ["coordinator", "sub-orchestrator", "worker", "unknown"] }, "dispatchId": { "type": ["string", "null"] }, "runId": { "type": ["string", "null"] }, "helpers": { "type": "array", "items": { "type": "string" } } } },
+    { "title": "check", "type": "object", "required": ["role", "problems"], "properties": { "role": { "type": "string" }, "problems": { "$ref": "#/$defs/problems" } } },
+    { "title": "start dry run", "type": "object", "required": ["role", "command"], "properties": { "role": { "type": "string" }, "kind": { "type": ["string", "null"] }, "placement": { "type": ["object", "null"], "properties": { "environment": { "type": "string" }, "tried": { "type": "array" }, "override": { "type": ["string", "null"] } } }, "overrides": { "type": "object" }, "command": { "type": "array", "items": { "type": "string" } } } },
+    { "title": "refusal", "type": "object", "required": ["ok", "message"], "properties": { "ok": { "const": false }, "message": { "type": "string" }, "problems": { "$ref": "#/$defs/problems" }, "tried": { "type": "array" } } },
+    { "title": "nest", "type": "object", "required": ["run", "counts", "plan"], "properties": { "run": { "type": "string" }, "applied": { "type": "boolean" }, "counts": { "type": "object" }, "plan": { "type": "array", "items": { "type": "object", "properties": { "dispatchId": { "type": "string" }, "worktree": { "type": "string" }, "expectedParent": { "type": ["string", "null"] }, "actualParent": { "type": ["string", "null"] }, "status": { "enum": ["nested", "not-nested", "shares-parent-worktree", "worktree-gone", "parent-not-here", "primary-checked-by-coordinator"] } } } }, "fixes": { "type": "array" } } },
+    { "title": "doctor", "type": "object", "required": ["environments"], "properties": { "environments": { "type": "array", "items": { "type": "object", "properties": { "environment": { "type": "string" }, "repo": { "type": "string" }, "headroom": { "type": "string" }, "probes": { "type": "object" } } } } } },
+    { "title": "hook deny, printed only when a rule breaks", "type": "object", "properties": { "hookSpecificOutput": { "type": "object", "properties": { "permissionDecision": { "const": "deny" }, "permissionDecisionReason": { "type": "string" } } } } }
+  ],
+  "$defs": { "problems": { "type": "array", "items": { "type": "object", "required": ["rule", "message"], "properties": { "rule": { "type": "string" }, "message": { "type": "string" } } } } }
+}
