@@ -1,4 +1,3 @@
-// Builds the replay fixture: one scratch repo with a worktree for each case the unwind record hit.
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,12 +49,10 @@ export function buildFixture() {
     return p;
   };
 
-  // rebased: pushed, then rebased onto a newer main elsewhere and force-pushed; the worktree keeps the old HEAD.
   const rebased = wt('rebased', 'feat/rebased');
   commit(rebased, 'r.txt', 'r1\n', 'r1');
   commit(rebased, 'r2.txt', 'r2\n', 'r2');
   g(rebased, 'push', '-q', '-u', 'origin', 'feat/rebased');
-  // same-tree: pushed, then its two commits squashed into one on the same base and force-pushed.
   const sameTree = wt('same-tree', 'feat/same-tree');
   commit(sameTree, 's.txt', 's1\n', 's1');
   commit(sameTree, 's2.txt', 's2\n', 's2');
@@ -65,7 +62,6 @@ export function buildFixture() {
   g(other, 'reset', '-q', '--soft', 'origin/main');
   g(other, 'commit', '-qm', 's squashed');
   g(other, 'push', '-q', '-f', 'origin', 'feat/same-tree');
-  // squash-merged: never pushed as a branch; its content lands on main as one squash commit.
   const squashed = wt('squashed', 'feat/squashed');
   commit(squashed, 'q.txt', 'q1\n', 'q1');
   commit(squashed, 'q2.txt', 'q2\n', 'q2');
@@ -80,27 +76,20 @@ export function buildFixture() {
   g(other, 'fetch', '-q');
   g(other, 'rebase', '-q', 'origin/main');
   g(other, 'push', '-q', '-f', 'origin', 'feat/rebased');
-  // trial: a local-only migration trial, dirty, with no commits of its own.
   const trial = wt('trial', 'chore/trial');
   put(trial, 'base.txt', 'base migrated\n');
   put(trial, 'new-file.txt', 'added by the trial\n');
-  // unpushed: clean, with a commit no remote has.
   const unpushed = wt('unpushed', 'feat/unpushed');
   commit(unpushed, 'u.txt', 'u1\n', 'u1');
-  // helper-held: its owner finished, but a helper still works in it.
   const held = wt('helper-held', 'feat/held');
   commit(held, 'h.txt', 'h1\n', 'h1');
   g(held, 'push', '-q', '-u', 'origin', 'feat/held');
   const helperOwn = wt('helper-own', 'feat/helper-own');
-  // not in the run: Orca lists it, no dispatch of the run used it.
-  const foreign = wt('foreign', 'feat/foreign');
-  // the coordinator's own worktree.
+  const notInRun = wt('not-in-run', 'feat/not-in-run');
   const coordinator = wt('coordinator', 'coordinator');
-  // a dispatch's ad-hoc worktree that Orca does not manage.
-  const plain = join(root, 'plain-wt');
-  g(main, 'worktree', 'add', '-q', '-b', 'feat/plain', plain, 'origin/main');
-  // a queued todo card made under the coordinator's worktree.
-  const card = wt('todo-card', 'todo-card');
+  const unmanaged = join(root, 'unmanaged-wt');
+  g(main, 'worktree', 'add', '-q', '-b', 'feat/unmanaged', unmanaged, 'origin/main');
+  const todoCard = wt('todo-card', 'todo-card');
   g(main, 'fetch', '-q', '--prune');
 
   const caches = join(ws, 'old-caches');
@@ -122,9 +111,9 @@ export function buildFixture() {
       orcaWt('w-unpushed', unpushed),
       orcaWt('w-held', held),
       orcaWt('w-helper-own', helperOwn),
-      orcaWt('w-foreign', foreign),
+      orcaWt('w-foreign', notInRun),
       orcaWt('w-coord', coordinator),
-      orcaWt('w-card', card, { parent: 'w-coord' }),
+      orcaWt('w-todoCard', todoCard, { parent: 'w-coord' }),
     ],
     workers: [
       worker('d-rebased', 't-rebased', rebased),
@@ -134,12 +123,12 @@ export function buildFixture() {
       worker('d-unpushed', 't-unpushed', unpushed, { terminal: 'released' }),
       worker('d-held', 't-held', held),
       worker('d-helper', 't-helper', helperOwn, { parent: 't-held', state: 'ready', activity: 'working', liveness: 'live', terminal: 'active' }),
-      worker('d-plain', 't-plain', plain),
+      worker('d-unmanaged', 't-unmanaged', unmanaged),
       worker('d-idle', 't-idle', coordinator, { state: 'ready', activity: 'idle', liveness: 'live', terminal: 'active' }),
     ],
   };
   const stateFile = join(root, 'orca-state.json');
   writeFileSync(stateFile, JSON.stringify(state, null, 2));
   chmodSync(FAKE_ORCA, 0o755);
-  return { root, main, ws, stateFile, notes: join(root, 'notes'), backups: join(root, 'backups'), paths: { rebased, sameTree, squashed, trial, unpushed, held, helperOwn, foreign, coordinator, plain, card, caches, notCaches }, env: { ...ENV, ORCA_CLI_COMMAND: FAKE_ORCA, FAKE_ORCA_STATE: stateFile } };
+  return { root, main, ws, stateFile, notes: join(root, 'notes'), backups: join(root, 'backups'), paths: { rebased, sameTree, squashed, trial, unpushed, held, helperOwn, notInRun, coordinator, unmanaged, todoCard, caches, notCaches }, env: { ...ENV, ORCA_CLI_COMMAND: FAKE_ORCA, FAKE_ORCA_STATE: stateFile } };
 }

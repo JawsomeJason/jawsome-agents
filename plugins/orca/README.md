@@ -26,4 +26,4 @@ Ask to unwind the workers, wind the run down or get down to just this session. [
 node --test 'plugins/orca/tests/*.test.mjs'
 ```
 
-`tests/fixture.mjs` builds a scratch repo with every case the record hit: a rebased branch, a branch squashed on the same base, a squash-merged branch, a dirty trial migration, unpushed commits, a worktree held by a live helper, a worktree from outside the run, a plain git worktree, a todo card and two leftover folders. `tests/fake-orca.mjs` answers the Orca CLI from a JSON state file, logs every call, and refuses `--force`.
+`tests/fixture.mjs` builds a scratch repo with every case the record hit: a rebased branch, a branch squashed on the same base, a squash-merged branch, a dirty trial migration, unpushed commits, a worktree held by a live helper, a worktree from outside the run, a worktree Orca does not manage, a todo card and two leftover folders. `tests/fake-orca.mjs` answers the Orca CLI from a JSON state file, logs every call, and refuses `--force`.

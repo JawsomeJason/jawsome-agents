@@ -32,7 +32,7 @@ const CACHE_DIRS = new Set(['node_modules', '.cache', '.turbo', '.next', '.vite'
 const CACHE_FILES = new Set(['.DS_Store']);
 const WRAP_UP = 'The coordinator is winding this run down to its own session. Finish only what is mid-push and start nothing new: push every branch you or your helpers touched and leave each worktree clean. Then release all your helpers, stop only the processes you started, and send worker_done listing each branch or PR you own, its state, and anything unfinished.';
 
-export function parseArgs(argv) {
+function parseArgs(argv) {
   const o = { verb: argv[0], apply: false, keep: [], include: [], waitMinutes: 30, fetch: true, backupRoot: join(homedir(), 'backups') };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
@@ -59,7 +59,7 @@ function sh(cmd, args, opts = {}) {
   return { ok: r.status === 0, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() || r.error?.message || '' };
 }
 
-export function git(cwd, ...args) {
+function git(cwd, ...args) {
   const r = sh('git', ['-C', cwd, ...args]);
   return r.ok ? r.out : null;
 }
@@ -83,7 +83,7 @@ function orca(args) {
 
 const pathOf = (workspaceId) => (workspaceId ? workspaceId.slice(workspaceId.indexOf('::') + 2) : null);
 
-export function toDispatch(w) {
+function toDispatch(w) {
   const p = w.projection || {};
   return {
     id: w.dispatchId,
@@ -98,9 +98,9 @@ export function toDispatch(w) {
   };
 }
 
-export const isSettled = (d) => SETTLED.has(d.state);
-export const holdsWorktree = (d) => !isSettled(d) || d.liveness === 'live';
-export const helpersOf = (d, all) => all.filter((h) => h.parentTaskId && h.parentTaskId === d.taskId);
+const isSettled = (d) => SETTLED.has(d.state);
+const holdsWorktree = (d) => !isSettled(d) || d.liveness === 'live';
+const helpersOf = (d, all) => all.filter((h) => h.parentTaskId && h.parentTaskId === d.taskId);
 
 function listDispatches(o) {
   const rows = [];
@@ -178,7 +178,7 @@ export function gitFacts(path) {
   return facts;
 }
 
-export function classify(wt, ctx) {
+function classify(wt, ctx) {
   const leave = (reason) => ({ bin: 'leave', reason });
   if (ctx.keep.some((k) => k === wt.path)) return leave('coordinator or --keep');
   if (wt.isMain) return leave('main checkout of its repo');
@@ -228,7 +228,7 @@ function inventory(o) {
   return { dispatches, worktrees: [...byPath.values()], keep, inRun, mains: [...mains] };
 }
 
-export function cacheOnly(dir) {
+function cacheOnly(dir) {
   const stack = [dir];
   while (stack.length) {
     const d = stack.pop();

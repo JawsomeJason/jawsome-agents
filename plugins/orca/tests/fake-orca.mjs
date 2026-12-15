@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Stands in for the orca CLI: answers from $FAKE_ORCA_STATE and logs every call.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 

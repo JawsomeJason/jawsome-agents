@@ -18,7 +18,7 @@ A clean worktree is safe when git can prove its work exists elsewhere. Each test
 
 - **Same tree as its remote branch.** The remote branch has the same content under a different history, such as commits squashed on the same base.
 - **No commits beyond the default branch.** Nothing was ever committed.
-- **Content already in the default branch.** Merging HEAD into the default branch changes nothing, which is what a squash merge leaves behind.
+- **Content already in the default branch.** Merging HEAD into the default branch changes nothing. A squash merge leaves exactly that state.
 - **Every commit's patch is on its remote branch.** The branch was rebased elsewhere and force-pushed, so its commits have new IDs.
 - **Its PR is merged or closed.** Checked only when a forge CLI is signed in on that environment.
 

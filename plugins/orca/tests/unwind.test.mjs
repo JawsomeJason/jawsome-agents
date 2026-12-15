@@ -31,11 +31,11 @@ test('sort puts each recorded case in its bin', () => {
   assert.equal(bin(fx.paths.held), 'leave');
   assert.match(row(r, fx.paths.held).reason, /helper d-helper/);
   assert.match(row(r, fx.paths.helperOwn).reason, /live dispatch d-helper/);
-  assert.match(row(r, fx.paths.foreign).reason, /not created by this run/);
+  assert.match(row(r, fx.paths.notInRun).reason, /not created by this run/);
   assert.match(row(r, fx.paths.coordinator).reason, /coordinator/);
-  assert.equal(bin(fx.paths.plain), 'safe');
-  assert.equal(row(r, fx.paths.plain).managedBy, 'git');
-  assert.equal(bin(fx.paths.card), 'safe');
+  assert.equal(bin(fx.paths.unmanaged), 'safe');
+  assert.equal(row(r, fx.paths.unmanaged).managedBy, 'git');
+  assert.equal(bin(fx.paths.todoCard), 'safe');
   assert.equal(r.folders.find((f) => f.path === fx.paths.caches).bin, 'safe');
   assert.equal(r.folders.find((f) => f.path === fx.paths.notCaches).bin, 'leave');
   assert.equal(r.applied, false);
@@ -53,8 +53,8 @@ test('remove --apply backs up, removes, refuses the helper-held worktree, and re
   const fx = buildFixture();
   const r = unwind(fx, 'remove', '--apply');
   assert.deepEqual(r.failed, []);
-  for (const k of ['rebased', 'sameTree', 'squashed', 'trial', 'unpushed', 'plain', 'card', 'caches']) assert.ok(!existsSync(fx.paths[k]), `${k} still on disk`);
-  for (const k of ['held', 'helperOwn', 'foreign', 'coordinator', 'notCaches']) assert.ok(existsSync(fx.paths[k]), `${k} was removed`);
+  for (const k of ['rebased', 'sameTree', 'squashed', 'trial', 'unpushed', 'unmanaged', 'todoCard', 'caches']) assert.ok(!existsSync(fx.paths[k]), `${k} still on disk`);
+  for (const k of ['held', 'helperOwn', 'notInRun', 'coordinator', 'notCaches']) assert.ok(existsSync(fx.paths[k]), `${k} was removed`);
   assert.ok(r.leftAlone.some((x) => x.path === fx.paths.held && /helper/.test(x.reason)));
   const backups = Object.fromEntries(r.backedUp.map((b) => [b.path, b.backup]));
   assert.match(readFileSync(backups[fx.paths.trial], 'utf8'), /base migrated[\s\S]*added by the trial/);

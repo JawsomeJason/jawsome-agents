@@ -16,7 +16,7 @@ The helper's worktree was removed while the helper still ran. `sort` leaves a wo
 
 ## Dispatches that still list as unreleased after release
 
-The dispatches ran on a paired server. That server's own record shows each one released, yet the coordinator's list six minutes later still showed them as not released (inferred from the two records' timestamps). The server's record is the one that counts. `settle` therefore releases each dispatch on the environment it ran on, lists the others under `notHere`, and reports `stillUnreleased` from that environment alone. A second cause is paging. The list returns at most 100 rows a page, and the script follows every page.
+The dispatches ran on a paired server. That server's own record shows each one released, yet the coordinator's list six minutes later still showed them as not released. The two records' timestamps are the only evidence, so the cause is inferred. The server's record is the one that counts. `settle` therefore releases each dispatch on the environment it ran on, lists the others under `notHere`, and reports `stillUnreleased` from that environment alone. A second cause is paging. The list returns at most 100 rows a page, and the script follows every page.
 
 ## Clean worktrees with HEAD on no remote
 
