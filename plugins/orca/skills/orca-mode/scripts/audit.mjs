@@ -74,6 +74,12 @@ function heredocBodies(command) {
   return bodies;
 }
 
+function reportOf(text, id) {
+  if (new RegExp(`${id}[^\\n]*\\(worker_done\\)`, 'i').test(text)) return 'worker_done';
+  if (new RegExp(`${id}[^\\n]*\\(escalation\\)`, 'i').test(text)) return 'escalation';
+  return text.toLowerCase().includes(id) ? 'mail' : 'no mail';
+}
+
 function twoReadingsOn(window, target) {
   const hits = window.filter((w) => w.runs.includes(target));
   const count = hits.reduce((n, w) => n + w.runs.filter((r) => r === target).length, 0);
@@ -129,7 +135,7 @@ export function audit(entries, { role = 'coordinator', config = loadConfig() } =
       const id = ids[i] ?? null;
       if (id && new RegExp(`${id}[\\s\\S]{0,400}top-level|top-level[\\s\\S]{0,200}${id}`).test(result)) breaks.push('nest');
       const outcome = !result ? 'unknown' : /backgrounded/.test(result) ? 'backgrounded' : id ? 'started' : /error|failed/i.test(result) ? 'failed' : 'unknown';
-      const later = id ? (allText.includes(`${id.toUpperCase()}`) || allText.includes(id) ? (new RegExp(`${id}[^\\n]*\\(worker_done\\)`, 'i').test(allText) ? 'worker_done' : new RegExp(`${id}[^\\n]*\\(escalation\\)`, 'i').test(allText) ? 'escalation' : 'mail') : 'no mail') : null;
+      const later = id && reportOf(allText, id);
       starts.push({ ts: u.ts ? new Date(u.ts).toISOString() : null, dispatchId: id, placement: f['--on'] ? `on ${f['--on']}` : f['--environment'] ? `environment ${f['--environment']}` : 'unpinned', worktree: f['--worktree'] ?? null, model: f['--model'] ?? null, effort: f['--effort'] ?? null, kind: kindFor(config, f['--model'], f['--effort']), primary, dynamic: call.dynamic, outcome, report: later, breaks: [...new Set(breaks)], flags: f });
     });
     window = [];
@@ -147,7 +153,12 @@ export function audit(entries, { role = 'coordinator', config = loadConfig() } =
 }
 
 function headOf(path, bytes = 65536) {
-  const fd = openSync(path, 'r');
+  let fd;
+  try {
+    fd = openSync(path, 'r');
+  } catch {
+    return '';
+  }
   const buf = Buffer.alloc(bytes);
   const n = readSync(fd, buf, 0, bytes, 0);
   closeSync(fd);
@@ -166,15 +177,10 @@ export function findWorkerTranscripts(dirs, ids, since) {
     for (const e of names) {
       const p = join(dir, e.name);
       if (e.isDirectory() && depth < 6) walk(p, depth + 1);
-      else if (e.isFile() && e.name.endsWith('.jsonl')) {
-        try {
-          if (statSync(p).mtimeMs < since) continue;
-          const head = headOf(p);
-          const id = ids.find((x) => head.includes(`--dispatch-id ${x}`));
-          if (id && !found.has(id)) found.set(id, p);
-        } catch {
-          /* unreadable transcript: skip it */
-        }
+      else if (e.isFile() && e.name.endsWith('.jsonl') && (statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? 0) >= since) {
+        const head = headOf(p);
+        const id = ids.find((x) => head.includes(`--dispatch-id ${x}`));
+        if (id && !found.has(id)) found.set(id, p);
       }
     }
   };

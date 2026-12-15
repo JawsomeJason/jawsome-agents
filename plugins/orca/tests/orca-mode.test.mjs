@@ -127,6 +127,14 @@ test('the wrapper places a primary on a remote environment first, nested, with t
   assert.ok(doc.command.join(' ').includes('--on remote-env') && doc.command.join(' ').includes('--repo id:r1') && doc.command.join(' ').includes('--worktree new-child'));
 });
 
+test('--environment local alone still tries remote environments first; only --here keeps a primary here', () => {
+  const s = scratch({ hosts: [{ kind: 'environment', name: 'remote-env', id: 'remote-env' }], setups: { 'remote-env': [{ projectId: 'github:org/repo', setupState: 'ready', repoId: 'r1', kind: 'git', hostId: 'local', path: '/srv/repo' }] } });
+  const pinned = JSON.parse(run(s, ['start', '--dry-run', '--json', '--kind', 'build', '--', '--environment', 'local', '--spec', 'x', '--agent', 'a']).out);
+  assert.equal(pinned.placement.environment, 'remote-env');
+  const here = JSON.parse(run(s, ['start', '--dry-run', '--json', '--here', '--kind', 'build', '--', '--spec', 'x', '--agent', 'a']).out);
+  assert.equal(here.placement.environment, 'local');
+});
+
 test('degraded environments are skipped with a reason: repo missing, unreachable, no headroom', () => {
   const s = scratch({ hosts: [{ kind: 'environment', name: 'bare-env', id: 'bare-env' }, { kind: 'environment', name: 'down-env', id: 'down-env' }, { kind: 'environment', name: 'tight-env', id: 'tight-env' }], setups: { 'tight-env': [{ projectId: 'github:org/repo', setupState: 'ready', repoId: 'r2', kind: 'git', hostId: 'local', path: '/srv' }] } });
   writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), unreachable: ['down-env'] }));

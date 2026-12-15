@@ -1,7 +1,7 @@
 ---
 name: orca-mode
 description: The front door for every session that runs inside an Orca workspace. It finds the session's role (coordinator, sub-orchestrator or worker), routes each kind of Orca task to the right skill, and starts, places and nests workers through scripts that enforce the orchestration rules instead of leaving them to memory. Use when a session opens in an Orca workspace, and whenever asked to start a worker, offload or hand off work, orchestrate, fan out, spawn helpers, run something on a remote Orca environment, check headroom, nest workers under their parent, or finish a worker that started helpers. Reach for it even when the ask names one worker or one command, since a single wrong start leaves an unplaced, un-nested or wrongly modelled worker behind. Not for a review or other task the session does itself without another agent, and not for clicking through the Orca app's own windows.
-compatibility: Requires Orca and its CLI and Node.js 20 or later. A headroom command that prints "ok" when a machine can take another session is needed for primary starts; without one, the wrapper refuses them unless the user overrides.
+compatibility: Requires Orca and its CLI and Node.js 20 or later. A headroom command that prints "ok" when a machine can take another session is needed for primary starts. Without one, the wrapper refuses them unless the user overrides.
 ---
 
 # Orca mode
@@ -26,9 +26,9 @@ Orchestration rules kept in memory break. In one long run, 62 of 68 coordinator 
 ## Coordinator
 
 - Start every primary worker with `node scripts/orca-mode.mjs start [--kind <kind>] -- <worker-start arguments>`. It reads headroom twice per environment, a minute apart, tries paired environments before this one, skips an environment whose repo is missing or which does not answer, nests the worktree, and checks the model table and the brief. [Why](references/rules.md#placement).
-- Treat a user's "run it here" as `--here`. Placement never overrides it. Headroom still gates it, and only `--override-headroom "<the user's words>"` passes a failing reading, recorded in the start line. [Why](references/rules.md#here).
+- Leave `--environment` and `--on` off. The wrapper adds them. A `--environment local` it receives is not a placement decision, because the orchestration guide puts it on every start. Treat a user's "run it here" as `--here`. Placement never overrides it. Headroom still gates it, and only `--override-headroom "<the user's words>"` passes a failing reading, recorded in the start line. [Why](references/rules.md#here).
 - Rebuild each brief from the current rules right before its start, because a worker follows its brief over later mail. The wrapper checks only that the required lines are present.
-- Do environment-locked reads yourself: `doctor` shows which environment passes each probe, and you answer the worker that asked.
+- Do environment-locked reads yourself. `doctor` shows which environment passes each probe, and you send the answer to the worker that asked.
 - Release as workers finish: `orchestration worker-release --dispatch <id> --environment local`, then `worktree rm` through Orca once the branch is pushed and the worktree is clean.
 - Run `node scripts/orca-mode.mjs nest --apply` after a batch of starts. It sets the parent of any worker or helper Orca left un-nested. [Why](references/rules.md#nest).
 
@@ -39,12 +39,12 @@ A worker that starts its own helpers.
 - Start helpers on your own environment with `orca-mode.mjs start`, or a raw `worker-start --environment local --worktree new-child`. Helpers need no headroom check, because the coordinator alone gates primary workers.
 - Never pass `--on`. Write the brief to a file and ask your coordinator to start it on the other environment. The hook refuses `--on` from a worker and says this. [Why](references/rules.md#remote).
 - Send environment-locked reads up to the coordinator.
-- Before `worker_done`, release every helper with `orchestration worker-release --dispatch <id> --environment local`, and list your helper tree in the body; `nest` prints it. The hook refuses `worker_done` while a helper is unreleased. [Why](references/rules.md#done).
+- Before `worker_done`, release every helper with `orchestration worker-release --dispatch <id> --environment local`, and list your helper tree in the body. `nest` prints the tree. The hook refuses `worker_done` while a helper is unreleased. [Why](references/rules.md#done).
 
 ## Worker
 
 - Follow the brief, including its PR loop, and send questions up with `orchestration ask`.
-- When `reply --id` fails with `terminal_not_found`, the asker's pane closed: `orchestration send --to dispatch:<id>` reaches its durable mailbox instead.
+- When `reply --id` fails with `terminal_not_found`, the asker's pane has closed. Send the answer with `orchestration send --to dispatch:<id>`, which reaches the asker's durable mailbox.
 
 ## Rules the scripts enforce
 

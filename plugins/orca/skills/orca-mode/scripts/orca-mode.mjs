@@ -40,26 +40,26 @@ function workerRows(extra = []) {
     for (const w of doc.result.workers) {
       rows.push({
         dispatchId: w.dispatchId,
-        taskId: w.taskId ?? w.projection?.taskId,
+        taskId: w.taskId,
         parentTaskId: w.projection?.parent?.taskId ?? null,
-        runId: w.runId ?? w.projection?.runId,
-        terminal: w.agentTerminalHandle ?? w.resource?.terminalHandle ?? w.terminal,
-        worktreeId: w.resource?.worktreeId ?? w.projection?.workspace?.id ?? w.workspace,
-        state: w.workerState ?? w.state,
+        runId: w.runId,
+        terminal: w.agentTerminalHandle,
+        worktreeId: w.resource?.worktreeId ?? w.projection?.workspace?.id,
+        state: w.workerState,
         terminalState: w.terminalState,
       });
     }
-    cursor = doc.result.page?.nextCursor ?? doc.result.nextCursor ?? null;
+    cursor = doc.result.page?.nextCursor ?? null;
   } while (cursor);
   return rows;
 }
 
-export function detectRole(rows = null) {
+export function detectRole() {
   const handle = process.env.ORCA_TERMINAL_HANDLE;
   if (!handle) return { role: 'coordinator', me: null, helpers: [] };
   let all;
   try {
-    all = rows ?? workerRows();
+    all = workerRows();
   } catch (e) {
     return { role: 'unknown', me: null, helpers: [], error: e.message };
   }
@@ -142,7 +142,9 @@ function twoReadings(config, env, setup) {
 }
 
 export function place(flags, opts, config) {
-  const explicit = flags['--on'] ? { id: flags['--on'], name: flags['--on'] } : typeof flags['--environment'] === 'string' && flags['--environment'] !== 'local' ? { id: flags['--environment'], name: flags['--environment'] } : flags['--environment'] === 'local' || opts['--here'] ? { id: 'local', name: 'local' } : null;
+  const remote = flags['--on'] ?? (flags['--environment'] !== 'local' ? flags['--environment'] : null);
+  const named = remote ?? (opts['--here'] ? 'local' : null);
+  const explicit = typeof named === 'string' ? { id: named, name: named } : null;
   const candidates = explicit ? [explicit] : [...environments(), { id: 'local', name: 'local' }];
   const project = projectId();
   const tried = [];

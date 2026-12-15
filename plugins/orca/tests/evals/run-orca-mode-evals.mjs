@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Runs the orca-mode task and trigger evals against a fake orca first on PATH, with and without the plugin.
-// Needs a signed-in agent CLI that takes -p, --plugin-dir and stream-json output; set EVAL_CLI and EVAL_MODEL.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
