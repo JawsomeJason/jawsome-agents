@@ -107,6 +107,15 @@
       "skills": [
         "./skills/ping"
       ]
+    },
+    {
+      "name": "orca",
+      "description": "Winds an Orca orchestration run down to the coordinator session on every environment it used, saving unpushed work before anything is removed.",
+      "version": "0.1.0",
+      "source": "./plugins/orca",
+      "skills": [
+        "./skills/orca-unwind"
+      ]
     }
   ]
 }
