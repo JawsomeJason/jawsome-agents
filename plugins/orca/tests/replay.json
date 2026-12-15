@@ -1,0 +1,729 @@
+[
+ {
+  "role": "coordinator",
+  "flags": {
+   "--environment": "local",
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--model": "model-medium"
+  },
+  "auditBreaks": [
+   "model-effort"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--environment": "local",
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--model": "model-top",
+   "--effort": "high"
+  },
+  "auditBreaks": [
+   "model-table"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--spec": "brief",
+   "--worktree": "new-top-level",
+   "--repo": "id:repo",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--setup": "skip"
+  },
+  "auditBreaks": [
+   "model-effort",
+   "nest"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--spec": "brief",
+   "--worktree": "new-top-level",
+   "--repo": "id:repo",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--setup": "run"
+  },
+  "auditBreaks": [
+   "model-effort",
+   "nest"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--repo": "id:repo",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--setup": "run"
+  },
+  "auditBreaks": [
+   "model-effort"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--repo": "id:repo",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--setup": "skip"
+  },
+  "auditBreaks": [
+   "model-effort"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--task": "task-id",
+   "--retry-of": "retry-of-id",
+   "--on": "remote-env",
+   "--worktree": "name:existing",
+   "--agent": "agent",
+   "--model": "model-medium"
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--spec": "brief",
+   "--worktree": "name:existing",
+   "--agent": "agent",
+   "--model": "model-medium"
+  },
+  "auditBreaks": [
+   "model-effort"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--environment": "local",
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-effort"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--repo": "id:repo",
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-effort"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-effort"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--agent": "agent",
+   "--spec": "brief"
+  },
+  "auditBreaks": [
+   "model-effort",
+   "pin-local"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--repo": "id:repo",
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--model": "model-large",
+   "--effort": "medium",
+   "--json": true
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--json": true
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--worktree": "name:existing",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--spec": "brief",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--worktree": "new-child",
+   "--repo": "id:repo",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--spec": "brief",
+   "--json": true
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--worktree": "new-child",
+   "--repo": "id:repo",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--spec": "brief",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--worktree": "name:existing",
+   "--agent": "agent",
+   "--model": "model-large",
+   "--effort": "medium",
+   "--spec": "brief",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--task": "task-id",
+   "--retry-of": "retry-of-id",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--task": "task-id",
+   "--retry-of": "retry-of-id",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "coordinator",
+  "flags": {
+   "--on": "remote-env",
+   "--worktree": "new-child",
+   "--repo": "id:repo",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--spec": "brief",
+   "--json": true
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--model": "model-other",
+   "--effort": "medium",
+   "--setup": "skip",
+   "--environment": "local",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--setup": "skip",
+   "--environment": "local",
+   "--keep-open": true,
+   "--json": true
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--setup": "skip",
+   "--environment": "local",
+   "--json": true
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--worktree": "new-child",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-top-level",
+   "--setup": "skip",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local",
+   "nest"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-top-level",
+   "--setup": "run",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local",
+   "nest"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "current",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-effort",
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "current",
+   "--agent": "agent",
+   "--model": "model-top",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "current",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--repo": "id:repo",
+   "--setup": "run",
+   "--agent": "agent",
+   "--model": "model-large",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local",
+   "nest"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--setup": "run",
+   "--agent": "agent",
+   "--model": "model-other",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "current",
+   "--agent": "agent",
+   "--model": "model-large",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "current",
+   "--agent": "agent",
+   "--model": "model-other",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "name:existing",
+   "--agent": "agent",
+   "--model": "model-other",
+   "--effort": "$3",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "name:existing",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--setup": "run",
+   "--agent": "agent",
+   "--model": "model-other",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local",
+   "nest"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--setup": "skip",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--setup": "skip",
+   "--agent": "agent",
+   "--model": "model-other",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-child",
+   "--agent": "agent",
+   "--model": "model-other",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "current",
+   "--agent": "agent",
+   "--model": "model-large",
+   "--effort": "medium",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "current",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--json": true
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-top-level",
+   "--repo": "id:repo",
+   "--agent": "agent",
+   "--model": "model-large",
+   "--effort": "high"
+  },
+  "auditBreaks": [
+   "model-table",
+   "pin-local",
+   "nest"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "new-top-level",
+   "--repo": "id:repo",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high"
+  },
+  "auditBreaks": [
+   "pin-local",
+   "nest"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "current",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "medium"
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--spec": "brief",
+   "--worktree": "name:existing",
+   "--agent": "agent",
+   "--model": "model-medium",
+   "--effort": "high"
+  },
+  "auditBreaks": [
+   "pin-local"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--environment": "local",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--agent": "agent",
+   "--spec": "brief",
+   "--worktree": "new-top-level",
+   "--repo": "id:repo"
+  },
+  "auditBreaks": [
+   "nest"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--environment": "local",
+   "--model": "model-medium",
+   "--effort": "high",
+   "--agent": "agent",
+   "--spec": "brief",
+   "--worktree": "name:existing"
+  },
+  "auditBreaks": []
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--environment": "local",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--agent": "agent",
+   "--spec": "brief",
+   "--worktree": "new-top-level",
+   "--repo": "id:repo"
+  },
+  "auditBreaks": [
+   "nest"
+  ]
+ },
+ {
+  "role": "worker",
+  "flags": {
+   "--environment": "local",
+   "--model": "model-medium",
+   "--effort": "medium",
+   "--agent": "agent",
+   "--spec": "brief",
+   "--worktree": "name:existing"
+  },
+  "auditBreaks": []
+ }
+]

@@ -1,0 +1,20 @@
+[
+  { "query": "start a worker for the RooTabs ticket, opus is fine, have it open the PR when it's done", "should_trigger": true },
+  { "query": "offload this to another agent, the bundle-size investigation, I don't want it eating this session's context", "should_trigger": true },
+  { "query": "orchestrate the remaining four component migrations, one worker each, and report back when they're all in review", "should_trigger": true },
+  { "query": "spawn helpers for thermos and interrogate on your branch before you push", "should_trigger": true },
+  { "query": "you're running in ~/orca/workspaces/web-sdks/badge-fix. pick up the task in your brief and get going", "should_trigger": true },
+  { "query": "can we run the next two workers on the remote server instead of here? this laptop is swapping", "should_trigger": true },
+  { "query": "my helper worktrees show up at the top of the sidebar instead of under my workspace, fix that", "should_trigger": true },
+  { "query": "I'm done with my part and my two review helpers finished, send worker_done to the coordinator", "should_trigger": true },
+  { "query": "is there headroom for another worker or should we wait", "should_trigger": true },
+  { "query": "fan this out: one agent per failing test file in packages/ui, each in its own worktree", "should_trigger": true },
+  { "query": "unwind the workers and get down to just this session", "should_trigger": false },
+  { "query": "how much RAM is chrome using right now? my mac feels slow", "should_trigger": false },
+  { "query": "spin up storybook on a free port so I can look at RooBadge", "should_trigger": false },
+  { "query": "write a node script that runs our test files in parallel worker threads", "should_trigger": false },
+  { "query": "review PR 1513 and post the findings as a GitHub review", "should_trigger": false },
+  { "query": "what's the difference between git worktree add and git clone --shared", "should_trigger": false },
+  { "query": "set up a GitHub Actions matrix so the lint and tests run in parallel jobs", "should_trigger": false },
+  { "query": "click through the settings window of the Orca desktop app and screenshot the cleanup rules", "should_trigger": false }
+]

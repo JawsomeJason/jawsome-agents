@@ -1,5 +1,14 @@
 # orca
 
+`orca-mode` is the front door for every session inside an Orca workspace. It finds the session's role and enforces the orchestration rules through `skills/orca-mode/scripts/orca-mode.mjs`:
+
+- `start` places a primary worker on the first environment with headroom, remote ones first, nests it and checks its model pair and brief.
+- `hook` runs before each shell command and refuses a `worker-start` or `worker_done` that breaks a rule, naming the fix.
+- `nest` lists workers and helpers not nested under their parent, and `--apply` sets the parent through Orca.
+- `doctor` shows, per environment, headroom, whether the repo is set up and which probes pass.
+
+`scripts/audit.mjs` scores a session transcript's worker starts against the same rules. [What it found](skills/orca-mode/references/findings.md).
+
 `orca-unwind` winds an Orca orchestration run down to the coordinator session alone, on every Orca environment the run used, without losing work.
 
 Its script, `skills/orca-unwind/scripts/unwind.mjs`, does every step that needs no judgment. Each verb is a dry run until it gets `--apply`, and each reads Orca's and git's state afresh, so a rerun after a crash is safe:
@@ -13,12 +22,17 @@ Its script, `skills/orca-unwind/scripts/unwind.mjs`, does every step that needs 
 ## Install
 
 ```sh
+npx skills add JawsomeJason/jawsome-agents --skill orca-mode
 npx skills add JawsomeJason/jawsome-agents --skill orca-unwind
 ```
 
+Then register the start hook and point it at your model table, as [install](skills/orca-mode/references/install.md) shows.
+
 ## Use
 
-Ask to unwind the workers, wind the run down or get down to just this session. [Why each rule exists](skills/orca-unwind/references/rules.md), and [the errors it was built from](skills/orca-unwind/references/findings.md).
+`orca-mode` loads whenever a session runs in an Orca workspace, and whenever you ask to start a worker, offload work, orchestrate or spawn helpers. [Why each rule exists](skills/orca-mode/references/rules.md).
+
+For `orca-unwind`, ask to unwind the workers, wind the run down or get down to just this session. [Why each rule exists](skills/orca-unwind/references/rules.md), and [the errors it was built from](skills/orca-unwind/references/findings.md).
 
 ## Develop
 
@@ -29,3 +43,5 @@ node --test 'plugins/orca/tests/*.test.mjs'
 `tests/fixture.mjs` builds a scratch repo with every case the record hit: a rebased branch, a branch squashed on the same base, a squash-merged branch, a dirty trial migration, unpushed commits, a worktree held by a live helper, a worktree from outside the run, a worktree Orca does not manage, a todo card and two leftover folders. `tests/fake-orca.mjs` answers the Orca CLI from a JSON state file, logs every call, and refuses `--force`.
 
 `tests/evals/trigger-evals.json` holds the trigger evals: eight requests that must load the skill and eight near misses that must not. `tests/evals/evals.json` holds the task evals, each run against a fresh fixture with a fake `orca` first on `PATH`, so no run can reach the real Orca.
+
+`tests/orca-mode.test.mjs` covers the start rules, placement, nesting and the audit against `tests/fake-orca-mode.mjs`. `tests/replay.json` holds the 51 distinct `worker-start` calls the audit found in a real run, with names, paths and model IDs replaced; the tests replay them through the hook and the wrapper. `tests/evals/run-orca-mode-evals.mjs` runs `orca-mode-evals.json` and `orca-mode-trigger-evals.json` with and without the plugin, against a fake `orca` first on `PATH`.

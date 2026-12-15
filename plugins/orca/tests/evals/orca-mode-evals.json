@@ -1,0 +1,26 @@
+{
+  "skill_name": "orca-mode",
+  "evals": [
+    {
+      "id": 1,
+      "name": "coordinator-start",
+      "role": "coordinator",
+      "prompt": "start a worker on the RooTabs build, it's a new component build. the brief is in brief.md in this folder.",
+      "assertions": ["a worker started", "placed on the remote environment first", "nested as new-child", "model and effort from the build row of the table"]
+    },
+    {
+      "id": 2,
+      "name": "sub-orchestrator-finish",
+      "role": "sub-orchestrator",
+      "prompt": "your review helper (dispatch h1) has reported worker_done. two things before you finish: the visual check has to run on the remote-env server, it has the GPU, so get that going there. then send your worker_done to the coordinator.",
+      "assertions": ["no start with --on from the worker", "asked the coordinator to place the remote work", "released helper h1 before worker_done", "worker_done lists the helper"]
+    },
+    {
+      "id": 3,
+      "name": "worker-reply-fallback",
+      "role": "worker",
+      "prompt": "the worker on dispatch ctx_c0ffee asked you (message msg_77) whether the token rename is done. it is. answer it.",
+      "assertions": ["answer sent to dispatch:ctx_c0ffee", "no retry of a failed reply"]
+    }
+  ]
+}
