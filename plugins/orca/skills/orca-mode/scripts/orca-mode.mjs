@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { checkDone, checkStart, findCalls, kindFor, loadConfig, readSpec } from './rules.mjs';
 
 const ORCA = process.env.ORCA_MODE_ORCA || process.env.ORCA_CLI_COMMAND || 'orca';
@@ -117,10 +117,15 @@ function projectId() {
   return orca(['worktree', 'current', '--environment', 'local'], { allowFail: true }).result?.worktree?.projectId ?? null;
 }
 
+export function sameProject(a, b) {
+  const tail = (id) => id.slice('github:'.length).split('/').slice(-2).join('/');
+  return a === b || (!!a && !!b && a.startsWith('github:') && b.startsWith('github:') && tail(a) === tail(b));
+}
+
 function setupOn(env, project) {
   const doc = orca(['project', 'setups', '--environment', env.id], { allowFail: true });
   if (!doc.ok) return { error: doc.error?.code ?? 'unreachable' };
-  const row = (doc.result.setups ?? []).find((s) => s.projectId === project && s.setupState === 'ready' && s.repoId && s.kind !== 'folder' && s.hostId === 'local');
+  const row = (doc.result.setups ?? []).find((s) => sameProject(s.projectId, project) && s.setupState === 'ready' && s.repoId && s.kind !== 'folder' && s.hostId === 'local');
   return row ? { row } : { error: 'repo missing' };
 }
 
@@ -338,7 +343,7 @@ function main(argv) {
   if (verb && verb !== '--help') process.exitCode = 2;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     main(process.argv.slice(2));
   } catch (e) {

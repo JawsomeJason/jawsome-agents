@@ -111,7 +111,7 @@
     {
       "name": "orca",
       "description": "Runs Orca orchestration by its rules: orca-mode finds each session's role and starts, places and nests workers through scripts that refuse rule-breaking starts; orca-unwind winds a run down without losing work.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "source": "./plugins/orca",
       "skills": [
         "./skills/orca-mode",
