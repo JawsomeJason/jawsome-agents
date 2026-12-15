@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -187,4 +188,4 @@ export function checkDone(helpers) {
   ];
 }
 
-export const WRAPPER = new URL('./orca-mode.mjs', import.meta.url).pathname;
+export const WRAPPER = fileURLToPath(new URL('./orca-mode.mjs', import.meta.url));

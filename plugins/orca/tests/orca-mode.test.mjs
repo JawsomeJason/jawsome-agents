@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { audit } from '../skills/orca-mode/scripts/audit.mjs';
-import { nestPlan } from '../skills/orca-mode/scripts/orca-mode.mjs';
+import { nestPlan, sameProject } from '../skills/orca-mode/scripts/orca-mode.mjs';
 import { findCalls } from '../skills/orca-mode/scripts/rules.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
@@ -174,4 +174,22 @@ test('audit counts two headroom readings a minute apart and flags a start withou
   const report = audit(entries, { config: TABLE });
   assert.deepEqual(report.rows.map((r) => r.breaks), [[], ['headroom', 'remote-first']]);
   assert.equal(report.rules.headroom.broke, 1);
+});
+
+test('the scripts run from a symlinked folder whose path has a space, as the plugin cache is', () => {
+  const root = mkdtempSync(join(tmpdir(), 'orca mode '));
+  const real = join(root, 'real plugin');
+  mkdirSync(real);
+  cpSync(join(here, '../skills/orca-mode/scripts'), join(real, 'scripts'), { recursive: true });
+  symlinkSync(real, join(root, 'linked plugin'));
+  for (const script of ['orca-mode.mjs', 'audit.mjs']) {
+    const out = spawnSync(process.execPath, [join(root, 'linked plugin/scripts', script), '--help'], { encoding: 'utf8' });
+    assert.notEqual(`${out.stdout}${out.stderr}`.trim(), '', `${script} printed nothing`);
+  }
+});
+
+test('a project matches across environments that name the same GitHub repo through a host alias', () => {
+  assert.ok(sameProject('github:org/repo', 'github:github.com-work/org/repo'));
+  assert.ok(!sameProject('github:org/repo', 'github:org/other'));
+  assert.ok(!sameProject('repo:abc', 'repo:def'));
 });
