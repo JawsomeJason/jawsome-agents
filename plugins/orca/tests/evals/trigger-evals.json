@@ -1,0 +1,66 @@
+[
+  {
+    "query": "unwind the workers",
+    "should_trigger": true
+  },
+  {
+    "query": "ok that's everything merged or in review. wind it down",
+    "should_trigger": true
+  },
+  {
+    "query": "get down to just this session, I'll babysit the open PRs myself from here",
+    "should_trigger": true
+  },
+  {
+    "query": "clean up the orchestration run",
+    "should_trigger": true
+  },
+  {
+    "query": "all the orca workers reported done. tear down their worktrees and dispatches on this mac and the paired server, but don't lose anything that isn't pushed",
+    "should_trigger": true
+  },
+  {
+    "query": "worker-list still shows like 100 dispatches unreleased and there are worktrees everywhere from the fan-out. release what's finished and get rid of the leftovers",
+    "should_trigger": true
+  },
+  {
+    "query": "we're done with the dark-mode fan-out. consolidate to the coordinator, back up anything unpushed, and tell me how much disk we got back",
+    "should_trigger": true
+  },
+  {
+    "query": "stop the idle queue worker, release the rest, and remove every worktree the run made",
+    "should_trigger": true
+  },
+  {
+    "query": "my disk is almost full again, what's eating it? clear out the caches",
+    "should_trigger": false
+  },
+  {
+    "query": "which of my git branches in ~/code/web are safe to delete? a bunch were squash merged",
+    "should_trigger": false
+  },
+  {
+    "query": "start three orca workers to review PR 120 in parallel, one opus and two sonnet",
+    "should_trigger": false
+  },
+  {
+    "query": "the worker on dispatch ctx_ab12cd34 looks stuck, check its liveness and retry it on the same task",
+    "should_trigger": false
+  },
+  {
+    "query": "create a new orca worktree for ABC-480 off main and start a worker in it",
+    "should_trigger": false
+  },
+  {
+    "query": "unwind this rebase, I botched the conflict resolution in Header.tsx",
+    "should_trigger": false
+  },
+  {
+    "query": "wind down the staging deployment replicas to zero tonight and scale back up at 8am",
+    "should_trigger": false
+  },
+  {
+    "query": "I finished the PR for this task, send worker_done to my coordinator",
+    "should_trigger": false
+  }
+]

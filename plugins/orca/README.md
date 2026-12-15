@@ -27,3 +27,5 @@ node --test 'plugins/orca/tests/*.test.mjs'
 ```
 
 `tests/fixture.mjs` builds a scratch repo with every case the record hit: a rebased branch, a branch squashed on the same base, a squash-merged branch, a dirty trial migration, unpushed commits, a worktree held by a live helper, a worktree from outside the run, a worktree Orca does not manage, a todo card and two leftover folders. `tests/fake-orca.mjs` answers the Orca CLI from a JSON state file, logs every call, and refuses `--force`.
+
+`tests/evals/trigger-evals.json` holds the trigger evals: eight requests that must load the skill and eight near misses that must not. `tests/evals/evals.json` holds the task evals, each run against a fresh fixture with a fake `orca` first on `PATH`, so no run can reach the real Orca.

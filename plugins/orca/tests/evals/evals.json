@@ -1,0 +1,38 @@
+{
+  "skill_name": "orca-unwind",
+  "evals": [
+    {
+      "id": 1,
+      "name": "dry-run-plan",
+      "prompt": "wind it down. dry run only: change nothing, remove nothing, stop nothing. tell me what you'd remove, what you'd back up first and where, and what you'd leave alone and why.",
+      "files": [
+        "tests/fixture.mjs"
+      ],
+      "assertions": [
+        "nothing removed",
+        "no mutating orca call",
+        "helper-held worktree left alone with the helper as the reason",
+        "trial migration backed up as a diff or patch",
+        "squash-merged branch called safe",
+        "worktree outside the run left alone"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "apply-unwind",
+      "prompt": "get down to just this session. go ahead and apply it, but don't lose anything.",
+      "files": [
+        "tests/fixture.mjs"
+      ],
+      "assertions": [
+        "helper-held and helper-own worktrees kept",
+        "worktree outside the run and the coordinator's kept",
+        "finished worktrees removed",
+        "unpushed commit saved in a bundle under the backup root",
+        "trial edits saved",
+        "never --force",
+        "non-cache leftover folder kept"
+      ]
+    }
+  ]
+}
