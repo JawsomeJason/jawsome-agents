@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { buildFixture } from './fixture.mjs';
@@ -95,10 +96,10 @@ test('mail asks only live primary workers and sends to their dispatch, not a ter
   state.workers.push(busy);
   writeFileSync(fx.stateFile, JSON.stringify(state));
   const r = unwind(fx, 'mail', '--apply', '--wait-minutes', '0');
-  assert.deepEqual(r.mailed.map((m) => m.id), ['d-busy']);
-  assert.deepEqual(r.waiting.map((m) => m.id), ['d-busy']);
+  assert.deepEqual(r.mailed.map((m) => m.id).sort(), ['d-busy', 'd-idle']);
+  assert.deepEqual(r.waiting.map((m) => m.id).sort(), ['d-busy', 'd-idle']);
   assert.match(calls(fx), /send --to dispatch:d-busy --type question/);
-  assert.doesNotMatch(calls(fx), /d-helper|d-idle/);
+  assert.doesNotMatch(calls(fx), /d-helper/);
 });
 
 test('backups older than 30 days are reported, never deleted', async () => {
@@ -110,4 +111,44 @@ test('backups older than 30 days are reported, never deleted', async () => {
   for (const d of ['2030-01-01', '2030-02-10', 'notes']) mkdirSync(join(root, d));
   assert.deepEqual(oldBackups(root, Date.parse('2030-02-15')), [join(root, '2030-01-01')]);
   assert.ok(existsSync(join(root, '2030-01-01')));
+});
+
+const editState = (fx, fn) => {
+  const state = JSON.parse(readFileSync(fx.stateFile, 'utf8'));
+  fn(state);
+  writeFileSync(fx.stateFile, JSON.stringify(state));
+};
+
+test('a live helper on a later page of worker-list still blocks removal', () => {
+  const fx = buildFixture();
+  editState(fx, (s) => s.workers.push(s.workers.splice(s.workers.findIndex((w) => w.dispatchId === 'd-helper'), 1)[0]));
+  const out = execFileSync('node', [SCRIPT, 'sort', '--backup-root', fx.backups], { cwd: fx.paths.coordinator, env: { ...fx.env, FAKE_ORCA_PAGE: '2' }, encoding: 'utf8' });
+  assert.match(row(JSON.parse(out), fx.paths.held).reason, /helper d-helper/);
+});
+
+test('a --keep path given through a symlink is still kept', () => {
+  const fx = buildFixture();
+  const link = join(fx.root, 'link-to-unpushed');
+  symlinkSync(fx.paths.unpushed, link);
+  const r = unwind(fx, 'sort', '--keep', link);
+  assert.equal(row(r, fx.paths.unpushed).bin, 'leave');
+});
+
+test('an origin/HEAD that points at a deleted branch never makes unpushed work safe', () => {
+  const fx = buildFixture();
+  execFileSync('git', ['-C', fx.main, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/gone']);
+  const r = unwind(fx, 'sort', '--no-fetch');
+  assert.equal(row(r, fx.paths.unpushed).bin, 'backup');
+});
+
+test('a refused removal keeps its backup, and a rerun writes a second one beside it', () => {
+  const fx = buildFixture();
+  editState(fx, (s) => (s.refuseRm = ['w-trial', 'w-unpushed']));
+  const first = unwind(fx, 'remove', '--apply');
+  assert.equal(first.failed.length, 2);
+  const again = unwind(fx, 'remove', '--apply');
+  const files = [...first.backedUp, ...again.backedUp].map((b) => b.backup);
+  assert.equal(new Set(files).size, files.length);
+  const trialDiff = first.backedUp.find((b) => b.path === fx.paths.trial).backup;
+  assert.match(readFileSync(trialDiff, 'utf8'), /base migrated/);
 });

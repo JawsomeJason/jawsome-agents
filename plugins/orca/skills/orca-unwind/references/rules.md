@@ -22,15 +22,15 @@ A clean worktree is safe when git can prove its work exists elsewhere. Each test
 - **Every commit's patch is on its remote branch.** The branch was rebased elsewhere and force-pushed, so its commits have new IDs.
 - **Its PR is merged or closed.** Checked only when a forge CLI is signed in on that environment.
 
-A dirty worktree is never safe, because uncommitted edits exist nowhere else. A dirty worktree with no commits of its own is a trial, so its diff is saved as a patch. Any other unsaved work goes to a bundle.
+A dirty worktree is never safe, because uncommitted edits exist nowhere else. Files that `.gitignore` covers are treated as caches and are not backed up. A dirty worktree with no commits of its own is a trial, so its diff is saved as a patch. Any other unsaved work goes to a bundle.
 
 ## Backups
 
-A bundle holds every commit no remote has, plus a snapshot commit of uncommitted and untracked files. The snapshot is built in a temporary index, so the worktree and its real index are not touched until the bundle is verified and restored once. Bundles stay on the environment that held the work, because copying them between machines needs credentials the run may not have. Thirty days covers a missed review cycle, and old bundles are only listed, since deleting a backup is the one step no rerun can undo.
+A bundle holds every commit no remote has, plus a snapshot commit of uncommitted and untracked files. The snapshot is built in a temporary index, so the worktree and its real index are not touched until the bundle is verified and restored once. Bundles stay on the environment that held the work, because copying them between machines needs credentials the run may not have. Each backup gets its own file name, and a backup that already exists is never overwritten. A rerun after a failed removal writes a second file beside the first. Thirty days covers a missed review cycle, and old bundles are only listed, since deleting a backup is the one step no rerun can undo.
 
 ## Remove
 
-`orca worktree rm` without `--force` refuses while a terminal or agent session still runs in the worktree, which is the last guard against removing live work. `--force` skips that proof. A worktree Orca does not list goes through `git worktree remove`, which refuses a dirty tree for the same reason. Each removal reruns the sort for that worktree first, because a worker may have written to it since the plan.
+`orca worktree rm` stops the terminals and agent sessions in the worktree before it removes it. It does not refuse because a session runs, so the script's own check for a live dispatch or helper is the guard against removing live work. Without `--force`, Orca proves those sessions stopped and refuses a dirty tree. With `--force`, it skips that proof and discards uncommitted files. A worktree Orca does not list goes through `git worktree remove`, which also refuses a dirty tree. Each removal reruns the sort for that worktree first, because a worker may have written to it since the plan.
 
 ## Folders
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { homedir, hostname, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,8 +44,8 @@ function parseArgs(argv) {
     if (a === '--apply') o.apply = true;
     else if (a === '--no-fetch') o.fetch = false;
     else if (a === '--run') o.run = next();
-    else if (a === '--keep') o.keep.push(resolve(next()));
-    else if (a === '--include') o.include.push(resolve(next()));
+    else if (a === '--keep') o.keep.push(real(next()));
+    else if (a === '--include') o.include.push(real(next()));
     else if (a === '--notes') o.notes = resolve(next());
     else if (a === '--backup-root') o.backupRoot = resolve(next());
     else if (a === '--wait-minutes') o.waitMinutes = Number(next());
@@ -81,7 +82,8 @@ function orca(args) {
   return doc.ok === false ? { ok: false, error: doc.error } : { ok: true, result: doc.result ?? doc };
 }
 
-const pathOf = (workspaceId) => (workspaceId ? workspaceId.slice(workspaceId.indexOf('::') + 2) : null);
+const real = (p) => (p && existsSync(p) ? realpathSync(p) : p && resolve(p));
+const pathOf = (workspaceId) => (workspaceId ? real(workspaceId.slice(workspaceId.indexOf('::') + 2)) : null);
 
 function toDispatch(w) {
   const p = w.projection || {};
@@ -112,7 +114,7 @@ function listDispatches(o) {
     const r = orca(args);
     if (!r.ok) throw new Error(`worker-list: ${r.error?.code} ${r.error?.message}`);
     rows.push(...(r.result.workers || []));
-    cursor = r.result.nextCursor;
+    cursor = r.result.page?.nextCursor ?? r.result.nextCursor;
   } while (cursor);
   return rows.map(toDispatch);
 }
@@ -143,13 +145,13 @@ function freeBytes() {
 
 function defaultRef(cwd, remote) {
   const head = git(cwd, 'symbolic-ref', '-q', '--short', `refs/remotes/${remote}/HEAD`);
-  if (head) return head;
+  if (head && git(cwd, 'rev-parse', '-q', '--verify', `refs/remotes/${head}`)) return head;
   for (const b of ['main', 'master', 'trunk']) if (git(cwd, 'rev-parse', '-q', '--verify', `refs/remotes/${remote}/${b}`)) return `${remote}/${b}`;
   return null;
 }
 
-function forgeState(cwd, branch) {
-  const r = sh('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'state', '-q', '.[0].state'], { cwd, timeout: 20000 });
+function forgeState(cwd, branch, head) {
+  const r = sh('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'state,headRefOid', '-q', `map(select(.headRefOid == "${head}")) | .[0].state // ""`], { cwd, timeout: 20000 });
   return r.ok && r.out ? r.out : null;
 }
 
@@ -157,7 +159,7 @@ export function gitFacts(path) {
   const branch = git(path, 'branch', '--show-current') || '';
   const head = git(path, 'rev-parse', 'HEAD');
   const status = git(path, 'status', '--porcelain', '--untracked-files=all');
-  const dirty = status ? status.split('\n').filter(Boolean).length : 0;
+  const dirty = status === null ? null : status.split('\n').filter(Boolean).length;
   const remote = (branch && git(path, 'config', `branch.${branch}.remote`)) || (git(path, 'remote') || '').split('\n')[0] || null;
   const facts = { branch, head, dirty, remote, defaultRef: null, ahead: null, onRemote: false, sameTree: false, patchesUpstream: false, inDefault: false, pr: null };
   if (!head || !remote) return facts;
@@ -170,11 +172,12 @@ export function gitFacts(path) {
     facts.patchesUpstream = cherry !== null && !cherry.split('\n').some((l) => l.startsWith('+'));
   }
   if (facts.defaultRef) {
-    facts.ahead = Number(git(path, 'rev-list', '--count', `${facts.defaultRef}..HEAD`));
+    const ahead = git(path, 'rev-list', '--count', `${facts.defaultRef}..HEAD`);
+    facts.ahead = ahead === null ? null : Number(ahead);
     const merged = git(path, 'merge-tree', '--write-tree', facts.defaultRef, 'HEAD');
     facts.inDefault = merged !== null && merged.split('\n')[0] === git(path, 'rev-parse', `${facts.defaultRef}^{tree}`);
   }
-  if (branch && facts.ahead) facts.pr = forgeState(path, branch);
+  if (branch && facts.ahead) facts.pr = forgeState(path, branch, head);
   return facts;
 }
 
@@ -190,14 +193,14 @@ function classify(wt, ctx) {
   }
   if (!existsSync(wt.path)) return { bin: 'safe', reason: 'folder already gone; prune only' };
   const f = ctx.facts(wt.path);
-  if (!f.head) return leave('git cannot read HEAD');
+  if (!f.head || f.dirty === null) return leave('git cannot read HEAD or status');
   if (f.dirty) return { bin: 'backup', kind: f.ahead === 0 ? 'diff' : 'bundle', reason: `${f.dirty} uncommitted change(s)${f.ahead ? ` on ${f.ahead} commit(s) beyond ${f.defaultRef}` : ''}`, facts: f };
   if (f.onRemote) return { bin: 'safe', reason: 'clean and HEAD is on a remote branch', facts: f };
   if (f.sameTree) return { bin: 'safe', reason: `clean and same tree as ${f.remote}/${f.branch}`, facts: f };
   if (f.ahead === 0) return { bin: 'safe', reason: `clean with no commits beyond ${f.defaultRef}`, facts: f };
   if (f.inDefault) return { bin: 'safe', reason: `clean and its content is already in ${f.defaultRef} (squash-merged)`, facts: f };
   if (f.patchesUpstream) return { bin: 'safe', reason: `clean and every commit's patch is on ${f.remote}/${f.branch} (rebased)`, facts: f };
-  if (f.pr === 'MERGED' || f.pr === 'CLOSED') return { bin: 'safe', reason: `clean and its PR is ${f.pr.toLowerCase()}`, facts: f };
+  if (f.pr === 'MERGED' || f.pr === 'CLOSED') return { bin: 'safe', reason: `clean and the PR whose head is HEAD is ${f.pr.toLowerCase()}`, facts: f };
   return { bin: 'backup', kind: 'bundle', reason: `${f.ahead ?? '?'} commit(s) on no remote`, facts: f };
 }
 
@@ -205,18 +208,19 @@ function inventory(o) {
   const dispatches = listDispatches(o);
   const orcaWts = listOrcaWorktrees();
   const cwdTop = git(process.cwd(), 'rev-parse', '--show-toplevel');
-  const keep = [...o.keep, ...(cwdTop ? [resolve(cwdTop)] : [])];
+  const keep = [...o.keep, ...(cwdTop ? [real(cwdTop)] : [])];
   const byPath = new Map();
+  for (const w of orcaWts) w.path = real(w.path);
   for (const w of orcaWts) byPath.set(w.path, { path: w.path, orcaId: w.id, parentId: w.parentWorktreeId ?? null, isMain: Boolean(w.isMainWorktree), branch: w.branch?.replace('refs/heads/', '') ?? '' });
   const mains = new Set(orcaWts.filter((w) => w.isMainWorktree).map((w) => w.path));
   for (const w of orcaWts) {
     const common = existsSync(w.path) ? git(w.path, 'rev-parse', '--path-format=absolute', '--git-common-dir') : null;
-    if (common && basename(common) === '.git') mains.add(dirname(common));
+    if (common && basename(common) === '.git') mains.add(real(dirname(common)));
   }
   for (const m of mains) {
-    for (const g of gitWorktrees(m)) if (!byPath.has(g.path)) byPath.set(g.path, { path: g.path, orcaId: null, parentId: null, isMain: g.path === m, branch: g.branch, repo: m });
+    for (const g of gitWorktrees(m).map((x) => ({ ...x, path: real(x.path) }))) if (!byPath.has(g.path)) byPath.set(g.path, { path: g.path, orcaId: null, parentId: null, isMain: g.path === m, branch: g.branch, repo: m });
   }
-  for (const w of byPath.values()) w.repo ??= mains.has(w.path) ? w.path : [...mains].find((m) => git(w.path, 'rev-parse', '--path-format=absolute', '--git-common-dir') === join(m, '.git')) ?? null;
+  for (const w of byPath.values()) w.repo ??= mains.has(w.path) ? w.path : [...mains].find((m) => real(git(w.path, 'rev-parse', '--path-format=absolute', '--git-common-dir')) === join(m, '.git')) ?? null;
   const runPaths = new Set(dispatches.map((d) => d.path).filter(Boolean));
   const byId = new Map([...byPath.values()].filter((w) => w.orcaId).map((w) => [w.orcaId, w]));
   const inRun = (wt) => {
@@ -264,7 +268,28 @@ export function oldBackups(root, now = Date.now(), days = 30) {
     .map((d) => join(root, d));
 }
 
-const slug = (wt) => `${basename(wt.repo || dirname(wt.path))}-${basename(wt.path)}`.replace(/[^\w.-]+/g, '_');
+const slug = (wt) => `${basename(wt.repo || dirname(wt.path))}-${basename(wt.path)}-${createHash('sha1').update(wt.path).digest('hex').slice(0, 6)}`.replace(/[^\w.-]+/g, '_');
+
+function backupPath(wt, kind, o) {
+  const dir = kind === 'diff' && o.notes ? o.notes : join(o.backupRoot, today());
+  const ext = kind === 'diff' ? 'diff' : 'bundle';
+  let p = join(dir, `${slug(wt)}.${ext}`);
+  for (let n = 2; existsSync(p); n++) p = join(dir, `${slug(wt)}-${n}.${ext}`);
+  return p;
+}
+
+function writeVerifiedDiff(path, file) {
+  const { diff } = snapshot(path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, diff + '\n');
+  const idx = join(mkdtempSync(join(tmpdir(), 'unwind-check-')), 'index');
+  try {
+    gitEnv(path, { GIT_INDEX_FILE: idx }, 'read-tree', 'HEAD');
+    gitEnv(path, { GIT_INDEX_FILE: idx }, 'apply', '--cached', '--check', file);
+  } finally {
+    rmSync(dirname(idx), { recursive: true, force: true });
+  }
+}
 const today = () => new Date().toISOString().slice(0, 10);
 
 function snapshot(path) {
@@ -315,11 +340,10 @@ function sortAll(o) {
   if (o.fetch) for (const m of inv.mains) git(m, 'fetch', '--prune', '--all', '-q');
   const memo = new Map();
   const ctx = { ...inv, facts: (p) => memo.get(p) ?? memo.set(p, gitFacts(p)).get(p) };
-  const dir = join(o.backupRoot, today());
   const worktrees = inv.worktrees.map((wt) => {
     const c = classify(wt, ctx);
     const row = { path: wt.path, branch: wt.branch, managedBy: wt.orcaId ? 'orca' : 'git', repo: wt.repo, ...c };
-    if (c.bin === 'backup') row.backupPath = c.kind === 'diff' ? join(o.notes || dir, `${slug(wt)}.diff`) : join(dir, `${slug(wt)}.bundle`);
+    if (c.bin === 'backup') row.backupPath = backupPath(wt, c.kind, o);
     return row;
   });
   return { inv, worktrees, folders: leftoverFolders(inv) };
@@ -344,22 +368,21 @@ function cmdRemove(o) {
   for (const w of worktrees.filter((x) => x.bin !== 'leave')) {
     const wt = inv.worktrees.find((x) => x.path === w.path);
     const fresh = listDispatches(o);
-    const blocker = classify(wt, { ...inv, dispatches: fresh, facts: gitFacts });
-    if (blocker.bin === 'leave' || (blocker.bin === 'backup' && w.bin === 'safe')) {
-      done.leftAlone.push({ path: w.path, reason: `rechecked before removal: ${blocker.reason}` });
+    const now = classify(wt, { ...inv, dispatches: fresh, facts: gitFacts });
+    if (now.bin === 'leave' || (now.bin === 'backup' && w.bin === 'safe')) {
+      done.leftAlone.push({ path: w.path, reason: `rechecked before removal: ${now.reason}` });
       continue;
     }
     try {
-      if (existsSync(w.path) && w.bin === 'backup') {
-        if (w.kind === 'diff') {
-          mkdirSync(dirname(w.backupPath), { recursive: true });
-          writeFileSync(w.backupPath, snapshot(w.path).diff + '\n');
-        } else {
-          const b = makeBundle(wt, w.backupPath);
+      if (existsSync(w.path) && now.bin === 'backup') {
+        const file = backupPath(wt, now.kind, o);
+        if (now.kind === 'diff') writeVerifiedDiff(w.path, file);
+        else {
+          const b = makeBundle(wt, file);
           const proof = restoreBundle(wt.repo || w.path, b);
           if (!proof.matches) throw new Error(`bundle restored ${proof.restored}, expected ${b.saved}`);
         }
-        done.backedUp.push({ path: w.path, backup: w.backupPath });
+        done.backedUp.push({ path: w.path, backup: file });
         gitEnv(w.path, {}, 'reset', '-q', '--hard');
         gitEnv(w.path, {}, 'clean', '-qfd');
       }
@@ -409,8 +432,8 @@ function cmdProveBundles(o) {
 
 function cmdSettle(o) {
   const all = listDispatches(o);
-  const idle = all.filter((d) => !isSettled(d) && d.activity === 'idle' && (!d.host || d.host === 'local'));
-  const out = { stopped: [], released: [], failed: [], stillUnreleased: [], notHere: [] };
+  const idle = all.filter((d) => !isSettled(d) && ['idle', 'waiting'].includes(d.activity) && (!d.host || d.host === 'local'));
+  const out = { stopped: [], released: [], failed: [], stillUnreleased: [], notHere: [], unsettled: all.filter((d) => !isSettled(d) && !idle.includes(d)).map((d) => ({ id: d.id, state: d.state, activity: d.activity, liveness: d.liveness })) };
   for (const d of idle) {
     if (!o.apply) out.stopped.push({ id: d.id, planned: true });
     else {
@@ -437,7 +460,7 @@ function cmdSettle(o) {
 
 function cmdMail(o) {
   const all = listDispatches(o);
-  const primaries = all.filter((d) => !isSettled(d) && !d.parentTaskId && d.activity !== 'idle');
+  const primaries = all.filter((d) => !isSettled(d) && !d.parentTaskId);
   const out = { mailed: [], failed: [], settled: [], waiting: [] };
   for (const d of primaries) {
     if (!o.apply) {
@@ -463,7 +486,7 @@ function cmdMail(o) {
 
 const VERBS = { mail: cmdMail, settle: cmdSettle, sort: cmdSort, remove: cmdRemove, 'prove-bundles': cmdProveBundles };
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && real(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const argv = process.argv.slice(2);
   if (!VERBS[argv[0]] || argv.includes('-h') || argv.includes('--help')) {
     console.log(USAGE);

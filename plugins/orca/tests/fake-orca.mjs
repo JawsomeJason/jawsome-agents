@@ -15,7 +15,12 @@ const say = (doc) => {
 const settled = (w) => ['succeeded', 'failed', 'stopped'].includes(w.workerState);
 const key = args.slice(0, 2).join(' ');
 
-if (key === 'orchestration worker-list') say({ ok: true, result: { workers: state.workers, nextCursor: null } });
+if (key === 'orchestration worker-list') {
+  const size = Number(process.env.FAKE_ORCA_PAGE || 100);
+  const from = Number(args.includes('--cursor') ? flag('--cursor') : 0);
+  const next = from + size < state.workers.length ? String(from + size) : null;
+  say({ ok: true, result: { workers: state.workers.slice(from, from + size), page: { nextCursor: next } } });
+}
 if (key === 'worktree list') say({ ok: true, result: { worktrees: state.worktrees, truncated: false } });
 if (key === 'orchestration send') say({ ok: true, result: { to: flag('--to') } });
 if (key === 'orchestration worker-stop' || key === 'orchestration worker-release') {
@@ -31,6 +36,7 @@ if (key === 'orchestration worker-stop' || key === 'orchestration worker-release
   say({ ok: true, result: { state: 'released' } });
 }
 if (key === 'worktree rm') {
+  if (state.refuseRm?.includes(flag('--worktree').replace(/^id:/, ''))) say({ ok: false, error: { code: 'worktree_busy', message: 'a session still runs here' } });
   if (args.includes('--force')) say({ ok: false, error: { code: 'forced', message: 'the fixture never allows --force' } });
   const id = flag('--worktree').replace(/^id:/, '');
   const wt = state.worktrees.find((w) => w.id === id);

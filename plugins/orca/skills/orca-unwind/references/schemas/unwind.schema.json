@@ -2,50 +2,251 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "orca-unwind report",
   "type": "object",
-  "required": ["verb", "applied", "host", "date"],
+  "required": [
+    "verb",
+    "applied",
+    "host",
+    "date"
+  ],
   "properties": {
-    "verb": { "enum": ["mail", "settle", "sort", "remove", "prove-bundles"] },
-    "applied": { "type": "boolean", "description": "false means nothing changed" },
-    "host": { "type": "string", "description": "the machine the verb ran on" },
-    "date": { "type": "string", "description": "YYYY-MM-DD, also the backup folder name" },
-    "mailed": { "type": "array", "description": "mail: workers asked to wrap up", "items": { "type": "object" } },
-    "settled": { "type": "array", "description": "mail: dispatch ids that sent worker_done in time", "items": { "type": "string" } },
-    "waiting": { "type": "array", "description": "mail: workers that did not settle in time, left alone", "items": { "type": "object" } },
-    "stopped": { "type": "array", "description": "settle: idle workers stopped", "items": { "type": "object" } },
-    "released": { "type": "array", "description": "settle: settled dispatches released", "items": { "type": "object" } },
-    "notHere": { "type": "array", "description": "settle: dispatches placed on another environment", "items": { "type": "object" } },
-    "stillUnreleased": { "type": "array", "description": "settle --apply: dispatches on this environment still not released", "items": { "type": "object" } },
-    "worktrees": { "$ref": "#/$defs/worktrees" },
-    "folders": { "$ref": "#/$defs/folders" },
-    "plan": { "type": "object", "description": "remove without --apply", "properties": { "worktrees": { "$ref": "#/$defs/worktrees" }, "folders": { "$ref": "#/$defs/folders" } } },
-    "removed": { "type": "array", "items": { "type": "object", "required": ["path", "reason"] } },
-    "backedUp": { "type": "array", "items": { "type": "object", "required": ["path", "backup"] } },
-    "leftAlone": { "type": "array", "items": { "type": "object", "required": ["path", "reason"] } },
-    "failed": { "type": "array", "items": { "type": "object" } },
-    "foldersDeleted": { "type": "array", "items": { "type": "string" } },
-    "freeBytesBefore": { "type": "number" },
-    "freeBytesAfter": { "type": "number" },
-    "backupsPastRetention": { "type": "array", "description": "backup folders older than 30 days, listed and never deleted", "items": { "type": "string" } },
-    "proofs": { "type": "array", "description": "prove-bundles: one per bundle", "items": { "type": "object", "required": ["path", "matches"], "properties": { "saved": { "type": "string" }, "restored": { "type": "string" }, "matches": { "type": "boolean" }, "error": { "type": "string" } } } }
+    "verb": {
+      "enum": [
+        "mail",
+        "settle",
+        "sort",
+        "remove",
+        "prove-bundles"
+      ]
+    },
+    "applied": {
+      "type": "boolean",
+      "description": "false means nothing changed"
+    },
+    "host": {
+      "type": "string",
+      "description": "the machine the verb ran on"
+    },
+    "date": {
+      "type": "string",
+      "description": "YYYY-MM-DD, also the backup folder name"
+    },
+    "mailed": {
+      "type": "array",
+      "description": "mail: workers asked to wrap up",
+      "items": {
+        "type": "object"
+      }
+    },
+    "settled": {
+      "type": "array",
+      "description": "mail: dispatch ids that sent worker_done in time",
+      "items": {
+        "type": "string"
+      }
+    },
+    "waiting": {
+      "type": "array",
+      "description": "mail: workers that did not settle in time, left alone",
+      "items": {
+        "type": "object"
+      }
+    },
+    "stopped": {
+      "type": "array",
+      "description": "settle: idle workers stopped",
+      "items": {
+        "type": "object"
+      }
+    },
+    "released": {
+      "type": "array",
+      "description": "settle: settled dispatches released",
+      "items": {
+        "type": "object"
+      }
+    },
+    "notHere": {
+      "type": "array",
+      "description": "settle: dispatches placed on another environment",
+      "items": {
+        "type": "object"
+      }
+    },
+    "stillUnreleased": {
+      "type": "array",
+      "description": "settle --apply: dispatches on this environment still not released",
+      "items": {
+        "type": "object"
+      }
+    },
+    "worktrees": {
+      "$ref": "#/$defs/worktrees"
+    },
+    "folders": {
+      "$ref": "#/$defs/folders"
+    },
+    "plan": {
+      "type": "object",
+      "description": "remove without --apply",
+      "properties": {
+        "worktrees": {
+          "$ref": "#/$defs/worktrees"
+        },
+        "folders": {
+          "$ref": "#/$defs/folders"
+        }
+      }
+    },
+    "removed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "reason"
+        ]
+      }
+    },
+    "backedUp": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "backup"
+        ]
+      }
+    },
+    "leftAlone": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "reason"
+        ]
+      }
+    },
+    "failed": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "foldersDeleted": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "freeBytesBefore": {
+      "type": "number"
+    },
+    "freeBytesAfter": {
+      "type": "number"
+    },
+    "backupsPastRetention": {
+      "type": "array",
+      "description": "backup folders older than 30 days, listed and never deleted",
+      "items": {
+        "type": "string"
+      }
+    },
+    "proofs": {
+      "type": "array",
+      "description": "prove-bundles: one per bundle",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "matches"
+        ],
+        "properties": {
+          "saved": {
+            "type": "string"
+          },
+          "restored": {
+            "type": "string"
+          },
+          "matches": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unsettled": {
+      "type": "array",
+      "description": "settle: unsettled workers it neither stopped nor released",
+      "items": {
+        "type": "object"
+      }
+    }
   },
   "$defs": {
     "worktrees": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["path", "bin", "reason", "managedBy"],
+        "required": [
+          "path",
+          "bin",
+          "reason",
+          "managedBy"
+        ],
         "properties": {
-          "path": { "type": "string" },
-          "branch": { "type": "string" },
-          "managedBy": { "enum": ["orca", "git"] },
-          "bin": { "enum": ["safe", "backup", "leave"] },
-          "kind": { "enum": ["bundle", "diff"], "description": "backup only" },
-          "backupPath": { "type": "string", "description": "backup only: where the bundle or diff goes" },
-          "reason": { "type": "string" },
-          "facts": { "type": "object", "description": "the git facts the bin came from" }
+          "path": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "managedBy": {
+            "enum": [
+              "orca",
+              "git"
+            ]
+          },
+          "bin": {
+            "enum": [
+              "safe",
+              "backup",
+              "leave"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "bundle",
+              "diff"
+            ],
+            "description": "backup only"
+          },
+          "backupPath": {
+            "type": "string",
+            "description": "backup only: where the bundle or diff goes"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "facts": {
+            "type": "object",
+            "description": "the git facts the bin came from"
+          }
         }
       }
     },
-    "folders": { "type": "array", "items": { "type": "object", "required": ["path", "bin", "reason"] } }
+    "folders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "bin",
+          "reason"
+        ]
+      }
+    }
   }
 }
