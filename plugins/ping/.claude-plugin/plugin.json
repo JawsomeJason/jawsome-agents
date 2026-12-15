@@ -1,6 +1,6 @@
 {
   "name": "ping",
-  "description": "Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice; a script decides every message and the agent saves it as a Slack draft, or sends it when told to post.",
+  "description": "Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice; a script decides every message and the agent saves it as a chat draft, or sends it when told to post.",
   "version": "0.4.0",
   "author": {
     "name": "Jason Featheringham",
