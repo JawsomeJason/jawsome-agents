@@ -14,7 +14,7 @@ Copy `skills/ping/references/config.example.json` to a private path outside any 
 
 ## Use
 
-Ask to ping and it saves each ask as a chat draft, because a chat connector may add an attribution line to anything it sends. Say post or send and it sends them. Ask to preview, or pass `--dry-run`, and it prints each action and sends nothing.
+Ask to ping or post review asks and it posts them. Ask to preview, or pass `--dry-run`, and it prints each action and sends nothing.
 
 ## Develop
 
