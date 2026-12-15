@@ -61,6 +61,7 @@ node --test 'plugins/standards/tests/*.test.mjs'  # the standards scripts
 node --test 'plugins/playbook/tests/*.test.mjs'  # the playbook CLI
 node --test 'plugins/reference-craft/tests/*.test.mjs'  # the reference-craft scripts
 node --test 'plugins/ping/tests/*.test.mjs'  # ping
+node --test 'plugins/orca/tests/*.test.mjs'  # orca
 node --test 'plugins/youtube/tests/*.test.mjs'  # youtube
 ```
 
