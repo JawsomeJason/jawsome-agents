@@ -1,0 +1,304 @@
+{
+  "data": {
+    "search": {
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": null
+      },
+      "nodes": [
+        {
+          "id": "PR_1511",
+          "number": 1511,
+          "title": "Change 1511",
+          "url": "https://git.example/example-org/web/pull/1511",
+          "isDraft": false,
+          "state": "OPEN",
+          "headRefName": "feat/1511",
+          "baseRefName": "main",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "CLEAN",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "author": {
+            "login": "me"
+          },
+          "reviewRequests": {
+            "nodes": [
+              {
+                "requestedReviewer": {
+                  "__typename": "User",
+                  "login": "sme-a"
+                }
+              },
+              {
+                "requestedReviewer": {
+                  "__typename": "Team",
+                  "slug": "core-sme"
+                }
+              }
+            ]
+          },
+          "reviews": {
+            "nodes": [
+              {
+                "author": {
+                  "__typename": "Bot",
+                  "login": "review-bot"
+                },
+                "state": "COMMENTED",
+                "submittedAt": "2030-01-11T00:00:00Z"
+              }
+            ]
+          },
+          "latestReviews": {
+            "nodes": []
+          },
+          "reviewThreads": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2030-01-10T00:00:00Z"
+                }
+              }
+            ]
+          },
+          "files": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": [
+              {
+                "path": "packages/lint-config/index.js",
+                "changeType": "MODIFIED"
+              }
+            ]
+          }
+        },
+        {
+          "id": "PR_1514",
+          "number": 1514,
+          "title": "Change 1514",
+          "url": "https://git.example/example-org/web/pull/1514",
+          "isDraft": false,
+          "state": "OPEN",
+          "headRefName": "feat/1514",
+          "baseRefName": "feat/1511",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "CLEAN",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "author": {
+            "login": "me"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "reviews": {
+            "nodes": []
+          },
+          "latestReviews": {
+            "nodes": []
+          },
+          "reviewThreads": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2030-01-10T00:00:00Z"
+                }
+              }
+            ]
+          },
+          "files": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": [
+              {
+                "path": "docs/a.md",
+                "changeType": "MODIFIED"
+              }
+            ]
+          }
+        },
+        {
+          "id": "PR_1513",
+          "number": 1513,
+          "title": "Change 1513",
+          "url": "https://git.example/example-org/web/pull/1513",
+          "isDraft": false,
+          "state": "OPEN",
+          "headRefName": "feat/1513",
+          "baseRefName": "main",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "CLEAN",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "author": {
+            "login": "me"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "reviews": {
+            "nodes": []
+          },
+          "latestReviews": {
+            "nodes": []
+          },
+          "reviewThreads": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2030-01-10T00:00:00Z"
+                }
+              }
+            ]
+          },
+          "files": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": [
+              {
+                "path": "docs/b.md",
+                "changeType": "MODIFIED"
+              }
+            ]
+          }
+        },
+        {
+          "id": "PR_1515",
+          "number": 1515,
+          "title": "Change 1515",
+          "url": "https://git.example/example-org/web/pull/1515",
+          "isDraft": false,
+          "state": "OPEN",
+          "headRefName": "feat/1515",
+          "baseRefName": "feat/1513",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "CLEAN",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "author": {
+            "login": "me"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "reviews": {
+            "nodes": []
+          },
+          "latestReviews": {
+            "nodes": []
+          },
+          "reviewThreads": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2030-01-10T00:00:00Z"
+                }
+              }
+            ]
+          },
+          "files": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": [
+              {
+                "path": "packages/lint-config/x.js",
+                "changeType": "MODIFIED"
+              }
+            ]
+          }
+        },
+        {
+          "id": "PR_1520",
+          "number": 1520,
+          "title": "Change 1520",
+          "url": "https://git.example/example-org/web/pull/1520",
+          "isDraft": false,
+          "state": "OPEN",
+          "headRefName": "feat/1520",
+          "baseRefName": "release",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "CLEAN",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "author": {
+            "login": "me"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "reviews": {
+            "nodes": []
+          },
+          "latestReviews": {
+            "nodes": []
+          },
+          "reviewThreads": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "committedDate": "2030-01-10T00:00:00Z"
+                }
+              }
+            ]
+          },
+          "files": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": [
+              {
+                "path": "packages/kit/src/x.ts",
+                "changeType": "MODIFIED"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
