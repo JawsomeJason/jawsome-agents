@@ -66,10 +66,66 @@ export function topLevelText(prs, config) {
   return blocks.join('\n\n');
 }
 
+const orList = (slackIds) => new Intl.ListFormat('en-US', { type: 'disjunction' }).format(slackIds.map((id) => `<@${id}>`));
+
 export function smeLine(slackIds, items) {
-  const who = new Intl.ListFormat('en-US', { type: 'disjunction' }).format(slackIds.map((id) => `<@${id}>`));
-  return `${who}, ${new Intl.ListFormat('en-US').format(items)} ${items.length === 1 ? 'needs' : 'need'} SME`;
+  return `${orList(slackIds)}, ${new Intl.ListFormat('en-US').format(items)} ${items.length === 1 ? 'needs' : 'need'} SME`;
 }
+
+// CODEOWNERS: the last line whose pattern matches a path decides its owners, and a line with no owner clears them.
+const globRe = (pat) => {
+  const dirOnly = pat.endsWith('/');
+  const body = pat.replace(/^\//, '').replace(/\/$/, '');
+  const anchored = pat.startsWith('/') || body.includes('/');
+  const re = body
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*\*\//g, '\0')
+    .replace(/\/\*\*/g, '\x01')
+    .replace(/\*\*/g, '\x02')
+    .replace(/\*/g, '[^/]*')
+    .replace(/\?/g, '[^/]')
+    .replace(/\0/g, '(?:.*/)?')
+    .replace(/\x01/g, '/.*')
+    .replace(/\x02/g, '.*');
+  return new RegExp(`^${anchored ? '' : '(?:.*/)?'}${re}${dirOnly ? '/.*' : '(?:/.*)?'}$`);
+};
+
+export function parseCodeowners(text) {
+  return text
+    .split('\n')
+    .map((l) => l.replace(/(^|\s)#.*$/, '').trim())
+    .filter(Boolean)
+    .map((l) => {
+      const [pat, ...owners] = l.split(/\s+/);
+      return { re: globRe(pat), owners: owners.map((o) => o.replace(/^@/, '')) };
+    });
+}
+
+export const ownersOf = (rules, path) => rules.findLast((r) => r.re.test(path))?.owners ?? [];
+
+export function requiredTeams(pr, repoCtx) {
+  if (!repoCtx.requireCodeOwners) return new Set();
+  const rules = parseCodeowners(repoCtx.codeowners ?? '');
+  return new Set(pr.files.flatMap((f) => ownersOf(rules, f)));
+}
+
+export function groupOf(pr, layout, owners) {
+  const repoCtx = owners.repos?.[pr.repo];
+  if (!repoCtx || !pr.files) throw new Error(`${ref(pr)}: no file list or code owner data, so it cannot be grouped`);
+  const need = requiredTeams(pr, repoCtx);
+  const i = layout.groups.findIndex((g) => need.has(g.team));
+  return i < 0 ? layout.groups.length - 1 : i;
+}
+
+function askIds(group, pr, config, owners) {
+  const logins = group.ask ?? owners.teams?.[group.team] ?? [];
+  return logins.filter((l) => l !== pr.author).map((l) => config.reviewers?.[l]).filter(Boolean);
+}
+
+const mentionFor = (group, prs, config, owners) => {
+  const ids = [...new Set(prs.flatMap((p) => askIds(group, p, config, owners)))].sort();
+  return group.mention.replace('{who}', () => orList(ids));
+};
 
 // Slack ids of the pending review requests that the config maps to people (users by login, teams by slug).
 export function pendingSlackIds(pr, config) {
@@ -199,7 +255,7 @@ export const channelOf = (pr, config) => config.channels?.[pr.repo] ?? config.ch
 const historyOf = (history, channel, config) => (Array.isArray(history) ? (channel === config.channel ? history : []) : history[channel] ?? []);
 
 // A stack never spans channels: its pull requests share a repo, and a repo maps to one channel.
-export function buildPlan({ prs: allPrs, history: allHistory, config, now = new Date(), dryRun = false }) {
+export function buildPlan({ prs: allPrs, history: allHistory, config, owners = {}, now = new Date(), dryRun = false }) {
   const actions = [];
   const add = (a) => {
     const id = `a${actions.length + 1}`;
@@ -208,7 +264,7 @@ export function buildPlan({ prs: allPrs, history: allHistory, config, now = new 
   };
   for (const channel of new Set(allPrs.map((p) => channelOf(p, config)))) {
     const prs = allPrs.filter((p) => channelOf(p, config) === channel);
-    planChannel({ prs, history: historyOf(allHistory, channel, config), config, channel, add });
+    planChannel({ prs, history: historyOf(allHistory, channel, config), config, owners, channel, add });
   }
   const hold = offHours(now, config);
   const final = hold
@@ -219,10 +275,11 @@ export function buildPlan({ prs: allPrs, history: allHistory, config, now = new 
   return plan;
 }
 
-function planChannel({ prs, history, config, channel, add }) {
+function planChannel({ prs, history, config, owners, channel, add }) {
   const base = { channel_id: channel, reply_broadcast: false, unfurl_app_links: false };
   const multi = new Set(prs.map((p) => p.repo)).size > 1;
-  const fresh = new Map(); // related thread ts (or null for a new top-level post) -> pull requests
+  const layout = config.layouts?.[channel];
+  const fresh = new Map();
   for (const pr of prs) {
     const thread = findThread(history, config, pr);
     const d = decide(pr, thread, config);
@@ -230,8 +287,14 @@ function planChannel({ prs, history, config, channel, add }) {
     if (parentOut) add({ kind: 'skip', pr: ref(pr), reason: `parent #${pr.parent} not pinged` });
     else if (d.skip) add({ kind: 'skip', pr: ref(pr), reason: d.skip });
     else if (d.post) {
-      const ts = relatedThread(pr, prs, history, config);
-      fresh.set(ts, [...(fresh.get(ts) ?? []), pr]);
+      const gi = layout ? groupOf(pr, layout, owners) : -1;
+      const g = layout?.groups[gi];
+      if (g?.mention && !askIds(g, pr, config, owners).length) add({ kind: 'skip', pr: ref(pr), reason: `nobody in ${g.team} to ask` });
+      else {
+        const ts = relatedThread(pr, prs, history, config);
+        const key = `${ts ?? ''}|${gi}`;
+        fresh.set(key, { thread: ts, gi, group: g, prs: [...(fresh.get(key)?.prs ?? []), pr] });
+      }
     }
     else if (d.needsReply) {
       add({ kind: 'needs-reply', pr: ref(pr), channel_id: channel, thread_ts: thread.ts, question: { user: d.needsReply.user, ts: d.needsReply.ts, text: d.needsReply.text }, changed: d.changed });
@@ -239,10 +302,8 @@ function planChannel({ prs, history, config, channel, add }) {
       add({ kind: 'send', pr: ref(pr), args: { ...base, thread_ts: thread.ts, message: repingText(pr, d.reping, config, multi) } });
     }
   }
-  // Unrelated asks in one thread get missed, so only a related follow-up joins a thread; the rest share one new post.
-  for (const [thread, group] of fresh) {
+  const addSmeFollowUps = (group, thread, topId) => {
     const freshMulti = new Set(group.map((p) => p.repo)).size > 1;
-    const topId = add({ kind: 'send', pr: group.map(ref), args: { ...base, ...(thread ? { thread_ts: thread } : {}), message: topLevelText(group, config) } });
     const groups = new Map();
     for (const pr of group) {
       const ids = pendingSlackIds(pr, config);
@@ -253,6 +314,12 @@ function planChannel({ prs, history, config, channel, add }) {
       // A new top-level post has no timestamp until it is sent, so the agent supplies thread_ts from action topId.
       add(thread ? { kind: 'send', pr: sme.map(ref), args: { ...args, thread_ts: thread } } : { kind: 'send', pr: sme.map(ref), threadTsFrom: topId, args });
     }
+  };
+  // Unrelated asks in one thread get missed, so only a related follow-up joins a thread; the rest share one new post.
+  for (const { thread, group: layoutGroup, prs: group } of [...fresh.values()].sort((a, b) => a.gi - b.gi)) {
+    const mention = layoutGroup?.mention ? `\n${mentionFor(layoutGroup, group, config, owners)}` : '';
+    const topId = add({ kind: 'send', pr: group.map(ref), args: { ...base, ...(thread ? { thread_ts: thread } : {}), message: topLevelText(group, config) + mention } });
+    if (!layout) addSmeFollowUps(group, thread, topId);
   }
 }
 
@@ -305,7 +372,37 @@ function requiredChecks(repo, number) {
   }
 }
 
-export function fetchPr(repo, number) {
+const ghLines = (args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').filter(Boolean);
+const notFound = (e) => /404|Not Found/.test(`${e.stderr}${e.message}`);
+
+// Changed paths, both sides of a rename, because a move touches the owner of the old path too.
+const changedFiles = (repo, number) => ghLines(['api', `repos/${repo}/pulls/${number}/files`, '--paginate', '--jq', '.[] | .filename, (.previous_filename // empty)']);
+
+export function fetchOwners(prs, config) {
+  const owners = { repos: {}, teams: {} };
+  const grouped = prs.filter((p) => config.layouts?.[channelOf(p, config)]);
+  for (const repo of new Set(grouped.map((p) => p.repo))) {
+    const branch = gh(['repo', 'view', repo, '--json', 'defaultBranchRef']).defaultBranchRef.name;
+    const rules = gh(['api', `repos/${repo}/rules/branches/${branch}`]);
+    let codeowners = '';
+    for (const path of ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS']) {
+      try {
+        codeowners = execFileSync('gh', ['api', `repos/${repo}/contents/${path}`, '-H', 'Accept: application/vnd.github.raw+json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+        break;
+      } catch (e) {
+        if (!notFound(e)) throw e;
+      }
+    }
+    owners.repos[repo] = { codeowners, requireCodeOwners: rules.some((r) => r.type === 'pull_request' && r.parameters?.require_code_owner_review) };
+  }
+  for (const team of new Set(grouped.flatMap((p) => config.layouts[channelOf(p, config)].groups.filter((g) => g.mention && !g.ask).map((g) => g.team)))) {
+    const [org, slug] = team.split('/');
+    owners.teams[team] = ghLines(['api', `orgs/${org}/teams/${slug}/members`, '--paginate', '--jq', '.[].login']);
+  }
+  return owners;
+}
+
+export function fetchPr(repo, number, { files = false } = {}) {
   const v = gh(['pr', 'view', String(number), '-R', repo, '--json', 'number,title,url,isDraft,state,headRefName,baseRefName,mergeable,mergeStateStatus,author,reviewRequests,reviews,latestReviews,commits']);
   const [o, r] = repo.split('/');
   const parent = gh(['pr', 'list', '-R', repo, '--head', v.baseRefName, '--state', 'open', '--json', 'number'])[0]?.number ?? null;
@@ -329,6 +426,7 @@ export function fetchPr(repo, number) {
     latestReviews: v.latestReviews.map((x) => ({ author: x.author?.login, bot: bots.has(x.author?.login), state: x.state, submittedAt: x.submittedAt })),
     commits: v.commits.map((c) => ({ date: c.committedDate })),
     threads: t.data.repository.pullRequest.reviewThreads.nodes.map((n) => ({ resolved: n.isResolved, lastAuthor: n.comments.nodes[0]?.author?.login })),
+    ...(files ? { files: changedFiles(repo, number) } : {}),
   };
 }
 
@@ -354,10 +452,13 @@ function main(argv) {
     else if (a.startsWith('--')) opt[a.slice(2)] = argv[++i];
     else throw new Error(`unexpected argument ${a}`);
   }
-  if (opt.help) return console.log('usage: ping.mjs --history history.json (a JSON array, or an object keyed by channel id) [--config ping.json] [--pr ref]... [--pr-data prs.json] [--out plan.json] [--dry-run]');
+  if (opt.help) return console.log('usage: ping.mjs --history history.json (a JSON array, or an object keyed by channel id) [--config ping.json] [--pr ref]... [--pr-data prs.json] [--owners-data owners.json] [--out plan.json] [--dry-run]');
   const configPath = opt.config ?? process.env.PING_CONFIG ?? defaultConfigPath();
   const config = JSON.parse(readFileSync(configPath, 'utf8'));
   for (const k of ['channel', 'user', 'repos']) if (!config[k]) throw new Error(`config is missing "${k}"`);
+  for (const [ch, l] of Object.entries(config.layouts ?? {})) {
+    if (!Array.isArray(l.groups) || !l.groups.length || !l.groups.every((g) => /^[^/]+\/[^/]+$/.test(g.team))) throw new Error(`layouts.${ch} needs "groups", each with a "team" as org/slug`);
+  }
   const history = opt.history ? JSON.parse(readFileSync(opt.history, 'utf8')) : (() => { throw new Error('--history is required'); })();
   let prs;
   if (opt['pr-data']) prs = JSON.parse(readFileSync(opt['pr-data'], 'utf8'));
@@ -365,9 +466,10 @@ function main(argv) {
     const refs = opt.pr.length
       ? opt.pr.map((p) => parseRef(p, config.repos))
       : config.repos.flatMap((repo) => gh(['pr', 'list', '-R', repo, '--author', '@me', '--state', 'open', '--json', 'number']).map((p) => ({ repo, number: p.number })));
-    prs = refs.map((r) => fetchPr(r.repo, r.number));
+    prs = refs.map((r) => fetchPr(r.repo, r.number, { files: !!config.layouts?.[channelOf({ repo: r.repo }, config)] }));
   }
-  const plan = buildPlan({ prs, history, config, now: opt.now ? new Date(opt.now) : new Date(), dryRun: !!opt.dryRun });
+  const owners = opt['owners-data'] ? JSON.parse(readFileSync(opt['owners-data'], 'utf8')) : fetchOwners(prs, config);
+  const plan = buildPlan({ prs, history, config, owners, now: opt.now ? new Date(opt.now) : new Date(), dryRun: !!opt.dryRun });
   const out = opt.out ?? planPathFor(configPath, config);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(plan, null, 2) + '\n');
