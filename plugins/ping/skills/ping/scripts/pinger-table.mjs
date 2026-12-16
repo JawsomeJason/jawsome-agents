@@ -99,7 +99,8 @@ export function checksAt(pr, t, required) {
   const runs = [...byName.values()].map((x) => x.run);
   const requiredRuns = runs.filter((r) => required.includes(r.name));
   const used = requiredRuns.length ? requiredRuns : runs;
-  const notStarted = requiredRuns.length ? required.filter((n) => !runs.some((r) => r.name === n)) : [];
+  const seen = new Set(pr.commits.flatMap((c) => c.runs.map((r) => r.name)));
+  const notStarted = requiredRuns.length ? required.filter((n) => seen.has(n) && !runs.some((r) => r.name === n)) : [];
   const done = (r) => r.completedAt && Date.parse(r.completedAt) <= t;
   const bad = (r) => ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED'].includes(r.conclusion);
   const failing = used.filter((r) => done(r) && bad(r)).map((r) => r.name);

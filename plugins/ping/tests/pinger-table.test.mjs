@@ -77,3 +77,8 @@ test('checksAt ignores a failed run that was rerun to green and counts a queued 
   assert.equal(checksAt(pr, Date.parse(iso(14)), ['pipeline', 'tag-build']).state, 'pending');
   assert.equal(checksAt(pr, Date.parse(iso(14)), ['pipeline']).state, 'green');
 });
+
+test('checksAt ignores a required context that never ran as a check on this pull request', () => {
+  const pr = normalize(raw(nodes, [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: iso(10), completedAt: iso(11) }]));
+  assert.equal(checksAt(pr, Date.parse(iso(14)), ['pipeline', 'UI Review']).state, 'green');
+});
