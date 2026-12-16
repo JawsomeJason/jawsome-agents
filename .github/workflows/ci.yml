@@ -30,6 +30,7 @@ jobs:
           REFERENCE_MEASURE_REQUIRE_DEPS: '1'
       - run: node --test 'plugins/prompt-craft/tests/*.test.mjs'
       - run: node --test 'plugins/ping/tests/*.test.mjs'
+      - run: node --test 'plugins/babysit-sweep/tests/*.test.mjs'
       - run: node --test 'plugins/orca/tests/*.test.mjs'
       - run: node --test 'plugins/claudecode-styles/tests/*.test.mjs'
       - run: node --test 'plugins/youtube/tests/*.test.mjs'

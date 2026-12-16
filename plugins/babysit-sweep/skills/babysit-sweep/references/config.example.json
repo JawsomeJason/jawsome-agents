@@ -1,0 +1,4 @@
+{
+  "repos": ["example-org/web", "example-org/api"],
+  "author": "@me"
+}

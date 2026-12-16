@@ -14,7 +14,7 @@ Agent skills that run in any harness that reads the [Agent Skills spec](https://
 | `choosing-a-model` | Picks a model tier and reasoning effort for a job by capability, speed and cost, starts efficiency-first or capability-first, and settles the pick with an eval. See its [README](plugins/choosing-a-model/README.md). |
 | `prompt-craft` | `spec` interviews you for the goal behind a task and writes a small spec with criteria set before the work. `skill-audit` checks a skill against the rules for triggering, one job, scripts and a lessons loop. `wiki` compiles saved sources into a linked markdown wiki and lints it. See its [README](plugins/prompt-craft/README.md). |
 
-| `orca` | `orca-unwind` winds an Orca orchestration run down to the coordinator session on every environment it used. It settles workers in order, sorts each worktree into safe, back up first or leave alone, bundles unpushed work and removes the rest through Orca. See its [README](plugins/orca/README.md). | | `claudecode-styles` | Claude Code only. Output styles. `Sectioned Brief` puts the answer first, then short headed sections of one-line bullets for a reader who scans. See its [README](plugins/claudecode-styles/README.md). | | `ping` | Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice. A script decides every message from pull request data and channel history, and the agent sends each one verbatim. Previews by default. See its [README](plugins/ping/README.md). | | `claudecode-ping-guard` | Claude Code only. Blocks any message to the ping channel that is not an unsent action from the `ping` plan. See its [README](plugins/claudecode-ping-guard/README.md). | Invoke `standards` as `/standards [command] [scope]`:
+| `orca` | `orca-unwind` winds an Orca orchestration run down to the coordinator session on every environment it used. It settles workers in order, sorts each worktree into safe, back up first or leave alone, bundles unpushed work and removes the rest through Orca. See its [README](plugins/orca/README.md). | | `claudecode-styles` | Claude Code only. Output styles. `Sectioned Brief` puts the answer first, then short headed sections of one-line bullets for a reader who scans. See its [README](plugins/claudecode-styles/README.md). | | `ping` | Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice. A script decides every message from pull request data and channel history, and the agent sends each one verbatim. Previews by default. See its [README](plugins/ping/README.md). | | `babysit-sweep` | Reads every open pull request of the user in a few batched calls, gives each a verdict, and runs the babysit skill only on the ones that need work, on a heartbeat. See its [README](plugins/babysit-sweep/README.md). | | `claudecode-ping-guard` | Claude Code only. Blocks any message to the ping channel that is not an unsent action from the `ping` plan. See its [README](plugins/claudecode-ping-guard/README.md). | Invoke `standards` as `/standards [command] [scope]`:
 
 - `command` is one of `mine`, `write`, `review`, `prune` or `doctor`. With no argument, the skill shows a menu and waits.
 - `scope` is a path or glob, an area from the generated standards, or a § number such as `§2`. A scope with no command runs `review` on it.
@@ -60,7 +60,7 @@ npx skills add JawsomeJason/jawsome-agents --skill orca-unwind
 npx skills add JawsomeJason/jawsome-agents --skill spec --skill skill-audit --skill wiki
 ```
 
-The [skills CLI](https://skills.sh) asks which harnesses to install into, then links the skill into each one's skills folder. `standards`, `pocket-card-rules`, `pocket-deck-glyphs`, `pocket-deck-playbook`, `pocket-deck-sound`, `reference-measure`, `youtube-transcript`, `ping`, `orca-unwind`, `spec`, `skill-audit` and `wiki` are the portable skills here, so they are the ones the CLI lists.
+The [skills CLI](https://skills.sh) asks which harnesses to install into, then links the skill into each one's skills folder. `standards`, `pocket-card-rules`, `pocket-deck-glyphs`, `pocket-deck-playbook`, `pocket-deck-sound`, `reference-measure`, `youtube-transcript`, `ping`, `babysit-sweep`, `orca-unwind`, `spec`, `skill-audit` and `wiki` are the portable skills here, so they are the ones the CLI lists.
 
 ## Develop
 
@@ -72,6 +72,7 @@ node --test 'scripts/*.test.mjs'                   # tests for the lint and test
 node --test 'plugins/standards/tests/*.test.mjs'   # tests for the standards scripts
 node --test 'plugins/reference-craft/tests/*.test.mjs'  # tests for the reference-craft scripts
 node --test 'plugins/ping/tests/*.test.mjs'  # tests for ping
+node --test 'plugins/babysit-sweep/tests/*.test.mjs'  # tests for babysit-sweep
 node --test 'plugins/orca/tests/*.test.mjs'  # tests for orca-unwind
 node --test 'plugins/claudecode-styles/tests/*.test.mjs'  # tests for claudecode-styles
 node scripts/test-harnesses.mjs                    # real runs in each installed harness

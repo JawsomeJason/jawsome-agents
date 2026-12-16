@@ -59,6 +59,7 @@ node --test 'scripts/*.test.mjs'     # the lint's own tests
 node --test 'plugins/standards/tests/*.test.mjs'  # the standards scripts
 node --test 'plugins/reference-craft/tests/*.test.mjs'  # the reference-craft scripts
 node --test 'plugins/ping/tests/*.test.mjs'  # ping
+node --test 'plugins/babysit-sweep/tests/*.test.mjs'  # babysit-sweep
 node --test 'plugins/orca/tests/*.test.mjs'  # orca
 node --test 'plugins/claudecode-styles/tests/*.test.mjs'  # claudecode-styles
 node --test 'plugins/youtube/tests/*.test.mjs'  # youtube
