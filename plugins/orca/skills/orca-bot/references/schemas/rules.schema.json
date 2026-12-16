@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The file ORCA_BOT_RULES names: one entry per standing rule setup writes into a bot's memory.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["topic", "line", "note", "covered", "stale"],
+    "additionalProperties": false,
+    "properties": {
+      "topic": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$",
+        "description": "Names the details file memory/<topic>.md."
+      },
+      "line": {
+        "type": "string",
+        "description": "The one-line rule added to the bot's memory index."
+      },
+      "note": {
+        "type": "string",
+        "description": "Markdown written to memory/<topic>.md when that file is missing."
+      },
+      "covered": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "Case-insensitive regular expressions. A memory line matching all of them already states the rule."
+      },
+      "stale": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "Case-insensitive regular expressions. A memory line matching all of them, and not covered, is removed and replaced."
+      }
+    }
+  }
+}

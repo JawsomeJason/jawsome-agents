@@ -27,6 +27,8 @@ Its script, `skills/orca-unwind/scripts/unwind.mjs`, does every step that needs 
 ```sh
 npx skills add JawsomeJason/jawsome-agents --skill orca-mode
 npx skills add JawsomeJason/jawsome-agents --skill orca-unwind
+npx skills add JawsomeJason/jawsome-agents --skill orca-bot
+npx skills add JawsomeJason/jawsome-agents --skill orca-models
 ```
 
 Then register the start hook and point it at your model table, as [install](skills/orca-mode/references/install.md) shows.
@@ -37,10 +39,15 @@ Then register the start hook and point it at your model table, as [install](skil
 
 For `orca-unwind`, ask to unwind the workers, wind the run down or get down to just this session. [Why each rule exists](skills/orca-unwind/references/rules.md), and [the errors it was built from](skills/orca-unwind/references/findings.md).
 
+`orca-bot` (`/orca-bot setup [name] [--dry-run]`) writes your standing rules into an Orca bot's memory, once per rule. The rules live in the JSON file `ORCA_BOT_RULES` names (default `~/.config/orca-bot/rules.json`), shaped by [its schema](skills/orca-bot/references/schemas/rules.schema.json). Keep that file out of any public repo.
+
+`orca-models` (`/orca-models report`, `/orca-models refresh`) reads and edits the model table `orca-mode` reads, the file `ORCA_MODE_CONFIG` names (default `~/.config/orca-mode/models.json`).
+
 ## Develop
 
 ```sh
 node --test 'plugins/orca/tests/*.test.mjs'
+node --test plugins/orca/skills/orca-bot/scripts/setup.test.mjs
 ```
 
 `tests/fixture.mjs` builds a scratch repo with every case the record hit: a rebased branch, a branch squashed on the same base, a squash-merged branch, a dirty trial migration, unpushed commits, a worktree held by a live helper, a worktree from outside the run, a worktree Orca does not manage, a todo card and two leftover folders. `tests/fake-orca.mjs` answers the Orca CLI from a JSON state file, logs every call, and refuses `--force`.

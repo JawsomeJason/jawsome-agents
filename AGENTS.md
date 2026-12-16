@@ -61,6 +61,7 @@ node --test 'plugins/reference-craft/tests/*.test.mjs'  # the reference-craft sc
 node --test 'plugins/ping/tests/*.test.mjs'  # ping
 node --test 'plugins/babysit-sweep/tests/*.test.mjs'  # babysit-sweep
 node --test 'plugins/orca/tests/*.test.mjs'  # orca
+node --test plugins/orca/skills/orca-bot/scripts/setup.test.mjs  # orca-bot
 node --test 'plugins/claudecode-styles/tests/*.test.mjs'  # claudecode-styles
 node --test 'plugins/youtube/tests/*.test.mjs'  # youtube
 ```
