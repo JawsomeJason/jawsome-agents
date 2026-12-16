@@ -23,3 +23,5 @@ node --test 'plugins/ping/tests/*.test.mjs'
 ```
 
 The decision functions are pure and exported from `scripts/ping.mjs`. Only `ghClient` calls `gh`, and a run reads every pull request in a constant number of calls, plus one per pull request with a renamed file.
+
+[Pinger table](skills/ping/references/pinger-table.md) joins past asks, threads and pull request timelines into one table, for tuning the rules above.

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pinger table",
+  "description": "Output of scripts/pinger-table.mjs: table.csv has one row per ask and pull request, observations.json summarises them.",
+  "type": "object",
+  "required": ["row", "observations"],
+  "properties": {
+    "row": {
+      "type": "object",
+      "description": "One line of table.csv. Empty cells mean unknown or not applicable.",
+      "properties": {
+        "ask_ts": { "type": "string", "description": "Chat timestamp of the ask message" },
+        "ask_time_local": { "type": "string", "description": "Ask time in the config's timezone" },
+        "weekday": { "type": "string" },
+        "hour": { "type": "integer", "description": "Local hour of the ask, 0 to 23" },
+        "scripted": { "type": "boolean", "description": "The ask came from the ping script, not from hand" },
+        "in_thread": { "type": "boolean", "description": "The ask is a reply inside an earlier thread" },
+        "shape": { "enum": ["single", "stack", "batch"], "description": "stack when a pull request in the ask is based on another one in it, or the text says so" },
+        "stack_pos": { "type": "integer" },
+        "pr": { "type": "string", "description": "owner/repo#number" },
+        "draft_at_ask": { "type": ["boolean", "null"] },
+        "green_at_ask": { "type": ["boolean", "null"], "description": "Newest commit's required checks, else all checks, at ask time. null when no check data." },
+        "checks_state": { "enum": ["green", "failing", "pending", "unknown"], "description": "failing means a finished check had failed at ask time; pending means checks were still running" },
+        "failing_at_ask": { "type": "string" },
+        "pending_at_ask": { "type": "string" },
+        "ask_index": { "type": "integer", "description": "1 for the first ask naming this pull request" },
+        "asks_total_for_pr": { "type": "integer" },
+        "nudge_gap_h": { "type": "number", "description": "Hours since the previous ask for this pull request" },
+        "change_since_prev_ask": { "type": "boolean", "description": "A push, a human review or a dismissal landed between the two asks" },
+        "double_toplevel": { "type": "boolean", "description": "Both this ask and the previous one are top-level posts" },
+        "answered_by": { "type": "string", "description": "First human reviewer after the ask" },
+        "answer_state": { "enum": ["COMMENTED", "APPROVED", "CHANGES_REQUESTED", ""] },
+        "first_review_min": { "type": "number" },
+        "first_approval_by": { "type": "string" },
+        "first_approval_min": { "type": "number" },
+        "approvals_total": { "type": "integer", "description": "Human approving reviews on the pull request, ever" },
+        "asks_per_approval": { "type": "number" },
+        "dismissed_after_ask": { "type": "integer", "description": "Approvals dismissed after this ask" },
+        "thread_replies": { "type": "integer" },
+        "thread_repliers": { "type": "string", "description": "People other than the asker who replied in the thread" },
+        "hand_typed_in_thread": { "type": "integer", "description": "Messages the asker typed by hand anywhere in the thread, repeated on each ask row of that thread" },
+        "hand_typed_sample": { "type": "string" },
+        "thread_feedback_on_format": { "type": "boolean" }
+      }
+    },
+    "observations": {
+      "type": "object",
+      "description": "observations.json: stackedVsSingle, byWeekday and byHourBand (first asks only), dismissedApprovals, nudges, doublePing, redCheckAsks, asksPerApproval, format. Each stat block holds n, answered_pct, within_4h_pct, within_24h_pct, median_first_review_min and median_first_approval_min."
+    }
+  }
+}
