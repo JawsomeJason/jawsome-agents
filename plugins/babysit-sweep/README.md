@@ -2,7 +2,9 @@
 
 Reads every open pull request of the user in a few batched calls, gives each a verdict, and runs the babysit skill only on the pull requests that need work. A sweep of twelve pull requests costs three calls where babysitting each one costs about seventy-two per poll.
 
-The script never changes a pull request. It reads, prints JSON and exits. The agent decides what to run from the verdicts.
+`sweep.mjs` never changes a pull request. It reads, prints JSON and exits. The agent decides what to run from the verdicts.
+
+Three more scripts do the repeated steps so a model does not: `table.mjs` writes the table of what each pull request needs and what changed since the last sweep, `catchup.mjs` merges the base branch into conflicting and behind pull requests, parents first, and `triage.mjs` reads a failing job's log and prints its first errors with any known cause.
 
 ## Install
 

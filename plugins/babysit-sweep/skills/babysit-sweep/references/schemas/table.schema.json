@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "babysit-sweep table state",
+  "description": "table.mjs prints Markdown. The --state file it writes holds the last verdict of each pull request, which the next run diffs against.",
+  "type": "object",
+  "additionalProperties": { "type": "string", "description": "the verdict a pull request had at the last sweep, keyed by owner/name#number" }
+}

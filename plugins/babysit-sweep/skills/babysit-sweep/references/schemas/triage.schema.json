@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "babysit-sweep triage result",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["url", "known", "errors", "tail"],
+    "properties": {
+      "url": { "type": "string", "description": "the failing check's job link" },
+      "known": {
+        "type": "array",
+        "description": "signatures from the config that matched a log line",
+        "items": { "type": "object", "required": ["cause", "remedy"], "properties": { "cause": { "type": "string" }, "remedy": { "type": "string" } } }
+      },
+      "errors": { "type": "array", "items": { "type": "string" }, "description": "the first error lines of the log" },
+      "tail": { "type": "array", "items": { "type": "string" }, "description": "the last non-empty lines of the log" }
+    }
+  }
+}

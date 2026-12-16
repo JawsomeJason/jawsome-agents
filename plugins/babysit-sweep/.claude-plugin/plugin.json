@@ -1,7 +1,7 @@
 {
   "name": "babysit-sweep",
   "description": "Reads every open pull request of the user in a few batched calls, gives each a verdict, and runs the babysit skill only on the ones that need work, on a heartbeat.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "Jason Featheringham",
     "email": "jason@jawsomejason.com"

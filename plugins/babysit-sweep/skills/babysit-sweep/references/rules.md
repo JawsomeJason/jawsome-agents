@@ -31,3 +31,11 @@ A stacked pull request is rebased on its parent, so fixing the child first is wa
 ## GraphQL only
 
 The sweep reads through GraphQL requests alone. `gh` prints a hint about waiting on an event listener for its pull request commands and REST reads, and never for a GraphQL request, so the sweep's output stays parseable with nothing to filter. A babysit run that reads a pull request with other `gh` commands can see the hint, and ignores it.
+
+## The table
+
+A person who asks "what needs what" wants one place that answers it, and an agent that rebuilds the answer each sweep words it differently each time. The table is rendered by a script from the sweep's verdicts, so every sweep reads the same, and it keeps the last verdict of each pull request in a state file so the changes since the last sweep are a diff, not a guess. A pull request that left the sweep is listed as gone, because a merged or closed pull request and a skipped draft look the same to a diff.
+
+## Mechanical first
+
+Merging the base branch in and reading a failed log's first error are the same steps for every pull request, so a model spends tokens on them for nothing. `catchup.mjs` does the merge, parents first, and stops a stack at the first conflict, because a child of a stuck parent would only conflict again. It skips approved pull requests, since a push dismisses an approval, unless told to include them. `triage.mjs` reads a failing job's log and prints the first error lines. It matches them against the user's own signatures in the config, so a failure seen before arrives with its cause and remedy. Only what is still red after both needs a babysit run.

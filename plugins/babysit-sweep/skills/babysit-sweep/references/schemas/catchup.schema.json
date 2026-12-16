@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "babysit-sweep catchup result",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["pr", "action"],
+    "properties": {
+      "pr": { "type": "string", "description": "owner/name#number" },
+      "action": { "enum": ["updated", "would update", "skipped", "needs a person"] },
+      "why": { "type": "string", "description": "present for skipped and needs a person" }
+    }
+  }
+}
