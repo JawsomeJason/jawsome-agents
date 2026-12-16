@@ -1,6 +1,6 @@
 ---
 name: standards
-description: Turns a repo's code review history into numbered coding standards that agents load while they write code there. Use when writing or auditing coding standards or conventions from review history (mine, write), adding a standards pass to the review of a diff, branch or pull request (review), pruning standards that agents already follow unprompted (prune), or checking standards for drift, such as rules whose files are gone or prune data measured on an older default model (doctor). Reach for it even when the ask is one rule or one review comment. Wins over `guard:enforce` when the source is a repo's review history; `guard:enforce` wins when one named convention needs a lint or test, and `roobet-priorities:knowledge-loop` wins for the twice-monthly proposal run.
+description: Turns a repo's code review history into numbered coding standards that agents load while they write code there. Use when writing or auditing coding standards or conventions from review history (mine, write), adding a standards pass to the review of a diff, branch or pull request (review), pruning standards that agents already follow unprompted (prune), or checking standards for drift, such as rules whose files are gone or prune data measured on an older default model (doctor). Reach for it even when the ask is one rule or one review comment. `roobet-priorities:knowledge-loop` wins for the twice-monthly proposal run.
 argument-hint: "[mine|write|review|prune|doctor] [path|area|§]"
 ---
 
@@ -37,7 +37,7 @@ Invoke as `standards [command] [scope]`. A scope is a path or glob, an area slug
 - **A scope with no command.** Run `review` of that scope without asking. It still starts from an ordinary review and adds the standards pass to it.
 - **An explicit or clearly implied command.** Load its reference and follow it step by step.
 - **Two commands fit.** Ask once which one, naming both and what each would do. Then follow the answer.
-- **Standards from nothing.** Start at `mine`.json`. Offer `write` when `mine` finishes.
+- **Standards from nothing.** Start at `mine`.json`. Offer `write`when`mine` finishes.
 - **A question about the skill itself.** Answer from this file without running a command.
 
 ## Menu

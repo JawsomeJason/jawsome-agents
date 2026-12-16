@@ -59,7 +59,7 @@ export function auditSkill(dir) {
   }
   if (code >= LIMITS.codeLines && !existsSync(join(dir, 'scripts'))) add('no-scripts', 'warn', `${code} lines of code in SKILL.md and no scripts/ folder: move code the agent keeps writing into scripts/`);
   if (RISKY.test(desc + '\n' + body) && fm && !('disable-model-invocation' in fm)) add('risky-flag', 'warn', 'mentions a risky action and sets no disable-model-invocation: decide whether the user should be the only one who can start it');
-  if (!/lesson|findings|learn|update this skill|playbook/i.test(body)) add('no-lessons', 'warn', 'no lessons loop: say when a run changes the skill');
+  if (!/lesson|findings|learn|update this skill/i.test(body)) add('no-lessons', 'warn', 'no lessons loop: say when a run changes the skill');
   return { path: dir, name: fm?.name ?? basename(dir), bodyLines: lines.length, descriptionChars: desc.length, findings };
 }
 
