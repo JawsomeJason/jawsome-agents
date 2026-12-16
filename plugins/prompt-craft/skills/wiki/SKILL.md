@@ -1,6 +1,6 @@
 ---
 name: wiki
-description: 'Builds and maintains a knowledge base inside a folder of markdown notes: sources land in a raw folder the agent never edits, and the agent compiles a wiki of summary pages, concept pages, backlinks and an index from them. Commands are ingest, ask (answer from the wiki, then file the answer back as a page) and lint (contradictions, stale pages, orphans, broken links, gaps, candidate concept pages). Use when the user saves a source worth keeping, asks a question their saved material should answer, or wants the wiki checked. Triggers include "/wiki", "ingest this", "add this to the wiki", "what does my wiki say about", "lint the wiki", "health check my notes", or a note vault with a raw folder. Reach for it even when the vault is small, since an index and summaries keep later questions cheap. Prefer it over searching the raw notes each time, and over a vector store for a wiki of a few hundred pages.'
+description: 'Builds and maintains a knowledge base inside a folder of markdown notes: an agent-compiled wiki of summary pages, concept pages, backlinks and an index, from sources the agent never edits. Commands are ingest, ask and lint. Use when the user saves a source worth keeping, asks a question their saved material should answer, or wants the wiki checked. Triggers include "/wiki", "ingest this", "add this to the wiki", "what does my wiki say about", "lint the wiki", "health check my notes", or a note vault with a raw folder. Reach for it even when the vault is small. Prefer it over searching the raw notes each time, and over a vector store for a wiki of a few hundred pages.'
 license: MIT
 compatibility: Requires Node for the lint and index script. Without it, do the same checks by hand from references/schemas/wiki.schema.md.
 argument-hint: "<ingest <source> | ask <question> | lint>"
@@ -26,7 +26,7 @@ For one new source in `raw`:
 4. Link both ways: a summary links to its concepts and each concept links to its summaries.
 5. Run `node scripts/wiki.mjs index <vault>` to rebuild the index.
 
-Do ingest in small batches and run lint after each, because a mistake copied into twenty pages is expensive to find.
+Do ingest in small batches and run lint after each.
 
 ## 2. Ask
 
@@ -38,7 +38,7 @@ Do ingest in small batches and run lint after each, because a mistake copied int
 
 Run `node scripts/wiki.mjs lint <vault>`. It reports broken links, orphan pages, one-way links, pages older than a source they cite, raw notes no page cites and names linked from two or more pages that have no page of their own.
 
-Then read for what a script cannot see: contradictions between pages, claims a later source replaced, gaps a question exposed and connections worth a new concept page. Propose each fix and apply the ones the user accepts. Do not fix silently, because the user needs to see which claims changed.
+Then read for what a script cannot see: contradictions between pages, claims a later source replaced, gaps a question exposed and connections worth a new concept page. Propose each fix and apply the ones the user accepts. Do not fix silently.
 
 ## 4. Lessons
 

@@ -1,6 +1,6 @@
 ---
 name: skill-audit
-description: 'Audits one skill, or every skill in a folder or plugin, against the rules for skills that trigger when they should and keep working: a description that says what and when, instructions kept apart from scripts and references, one job per skill, invocation flags that fit the risk, and a lessons loop. A script makes the checks a machine can make; the agent judges the rest. Use when writing or reviewing a skill, when a skill fires too often, never fires or does several jobs, and when a skill''s run keeps rewriting the same code. Triggers include "/skill-audit", "audit this skill", "why doesn''t my skill trigger", "is this skill too big", "review my plugin''s skills", or a SKILL.md path to review. Reach for it even when the ask is one description, since the other checks are cheap. Prefer it over a code review for SKILL.md files. For turning a rule into a check use `enforce`, for moving a skill''s steps into code or a narrow model question use `harden`, and for recording what a session taught use `learn`.'
+description: Audits one skill, or every skill in a folder or plugin, against the rules for skills that trigger when they should and keep working. Use when writing or reviewing a skill, when a skill fires too often, never fires or does several jobs, and when a skill's run keeps rewriting the same code. Triggers include "/skill-audit", "audit this skill", "why doesn't my skill trigger", "is this skill too big", "review my plugin's skills", or a SKILL.md path to review. Reach for it even when the ask is one description. Prefer it over a code review for SKILL.md files. For turning a rule into a check use `enforce`, for moving a skill's steps into code or a narrow model question use `harden`, and for recording what a session taught use `learn`.
 license: MIT
 compatibility: Requires Node. Without it, apply the rules in references/rules.md by hand.
 argument-hint: "<skill dir | plugin dir>"
@@ -30,7 +30,7 @@ Read the `SKILL.md` and answer each, quoting the line that shows it:
 
 ## 3. Report
 
-Per skill: the script's findings, your judgments and one proposed edit per problem, worst first. Do not edit the skill unless the user asks, because an audit that rewrites what it reviews hides what it found.
+Per skill: the script's findings, your judgments and one proposed edit per problem, worst first. Do not edit the skill unless the user asks.
 
 ## 4. Hand off
 

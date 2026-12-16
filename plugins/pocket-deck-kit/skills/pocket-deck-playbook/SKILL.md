@@ -1,6 +1,6 @@
 ---
 name: pocket-deck-playbook
-description: Project playbook for a private, offline-capable, non-monetized card game in the style of the original mobile pocket card game that runs on phone, tablet and desktop. Covers the default stack, repo layout, milestones, which bundled skill to use for each kind of work, and the definition of done. Use at the start of any session on this project, when planning or scaffolding, when choosing a library or architecture, when unsure which skill applies, and before calling a feature finished.
+description: Project playbook for a private, offline-capable, non-monetized card game in the style of the original mobile pocket card game that runs on phone, tablet and desktop. Covers the default stack, repo layout, milestones, which bundled skill to use for each kind of work, and the definition of done. Use at the start of any session on this project, when planning or scaffolding, when choosing a library or architecture, when unsure which skill applies, and before calling a feature finished. Reach for it even when the task looks small or one-step. It routes to `pocket-card-rules`, `pocket-deck-glyphs` and `pocket-deck-sound`.
 ---
 
 # Pocket Deck playbook

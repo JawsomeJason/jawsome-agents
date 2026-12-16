@@ -1,13 +1,13 @@
 ---
 name: pocket-card-rules
-description: Battle rules and a rules-engine design for a faithful, non-monetized replica of the original mobile pocket card game, paraphrased in neutral terms. Covers the 20-card deck, the Energy Zone, turn order, Special Conditions and Checkup, points and win checks, evolution, Tools and Stadiums, ex and Mega ex, deck validation, the engine's state, actions, effect ops, seeded randomness, AI levels and test plan, and the fairness rules for packs. Use whenever implementing or reviewing how the game plays, such as the battle engine, a rule, a ruling, deck validation or an AI opponent, even when the request names only one rule.
+description: 'Battle rules and a rules-engine design for a faithful, non-monetized replica of the original mobile pocket card game, paraphrased in neutral terms. Covers the 20-card deck, the Energy Zone, turn order, Special Conditions and Checkup, points and win checks, evolution, Tools and Stadiums, ex and Mega ex, deck validation, the engine''s state, actions, effect ops, seeded randomness, AI levels and test plan, and the fairness rules for packs. Use whenever implementing or reviewing how the game plays, such as the battle engine, a rule, a ruling, deck validation or an AI opponent, even when the request names only one rule. Siblings: `pocket-deck-glyphs` for symbols and fonts, `pocket-deck-sound` for audio, and `pocket-deck-playbook` for which skill applies.'
 ---
 
 # Pocket card rules for the replica
 
 The rules core is small and stable. The card pool grows set by set. Build the engine around a fixed rules core plus **data-driven card effects**, and keep every number that changed over time (timers, ranked points, odds per set) in config.
 
-"Creature" in this skill means the card kind that battles. Card names, set names and set codes are left out on purpose, because they are the original's marks.
+"Creature" in this skill means the card kind that battles. Card names, set names and set codes are left out on purpose.
 
 ## Rules core at a glance
 

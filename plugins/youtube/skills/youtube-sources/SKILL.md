@@ -1,6 +1,6 @@
 ---
 name: youtube-sources
-description: Links the talks, posts, videos, people and tools a speaker names in a saved YouTube transcript note, in a separate agent-made copy of the note, so the original keeps only what scripts made. Use after youtube-transcript saves a new note, and when the user asks to link the sources of a saved video. Triggers include "link the sources for X", "what did they mention in that video", "find the talk he referenced", or a saved note path with that intent. Reach for it even when the ask names one mention, since every link goes through the same copy.
+description: Links the talks, posts, videos, people and tools a speaker names in a saved YouTube transcript note, in a separate agent-made copy of the note. Use after `youtube-transcript` saves a new note, and when the user asks to link the sources of a saved video. Triggers include "link the sources for X", "what did they mention in that video", "find the talk he referenced", or a saved note path with that intent. Reach for it even when the ask names one mention. Not for fetching the transcript (`youtube-transcript`) or a playlist video (`youtube-later`).
 license: MIT
 compatibility: Requires the youtube-transcript skill's scripts/yt.sh beside this skill, YT_SOURCES_DIR (or a dir argument) for the linked copies, and web search for found links.
 argument-hint: "<note path or title> [--no-search]"
