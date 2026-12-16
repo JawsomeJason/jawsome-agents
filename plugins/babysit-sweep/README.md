@@ -22,4 +22,4 @@ Ask `/babysit-sweep`, "babysit my open PRs" or "watch my PRs". Name pull request
 node --test 'plugins/babysit-sweep/tests/*.test.mjs'
 ```
 
-The tests inject a fake client and a fake `gh`, so they run the whole pipeline on fixtures. `decide.test.mjs` holds one golden snapshot per rule in `references/rules.md`. A sweep reads every pull request in two calls per page of 25, plus one when a pull request's base is not the default branch.
+The tests inject a fake client and a fake `gh`, so they run the whole pipeline on fixtures. `decide.test.mjs` holds one golden snapshot per rule in `references/rules.md`. A sweep lists every pull request in one call per 100, then reads in full, two calls per page of 25, only those that are new or changed since the previous snapshot, plus one when a changed pull request's base is not the default branch.

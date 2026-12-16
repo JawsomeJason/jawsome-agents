@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { decide, readJson, readLedger } from './decide.mjs';
-import { defaultConfigPath, readConfig, record, sweep } from './sweep.mjs';
+import { BudgetLow, defaultConfigPath, readConfig, record, sweep } from './sweep.mjs';
 import { triageSnapshot } from './triage.mjs';
 
 export const defaultStateDir = () => join(homedir(), '.config', 'jawsome', 'babysit-sweep');
@@ -24,7 +24,17 @@ function main(argv) {
   const dir = at('--dir') ?? defaultStateDir();
   if (!config.repos?.length) throw new Error('no repos: list "repos" in the config');
   mkdirSync(dir, { recursive: true });
-  const snapshot = triageSnapshot(sweep({ repos: config.repos, author: config.author, drafts: Boolean(config.drafts), config }), { config, cacheDir: join(dir, 'logs') });
+  let snapshot;
+  try {
+    const previous = readJson(join(dir, 'snapshot.json'), undefined);
+    snapshot = triageSnapshot(sweep({ repos: config.repos, author: config.author, drafts: Boolean(config.drafts), config, previous, budgetFloor: config.budgetFloor ?? 1000 }), { config, cacheDir: join(dir, 'logs') });
+  } catch (error) {
+    // A low budget is not a failure: keep the old files and let the run sleep.
+    if (error instanceof BudgetLow) console.error(`budget low: ${error.remaining} points left, resets ${error.resetAt}; kept the old snapshot`);
+    else if (/rate limit/i.test(error.message)) console.error('rate limit reached; kept the old snapshot');
+    else throw error;
+    return 1;
+  }
   const { code, actions, owner } = gate(snapshot, { ledger: readLedger(join(dir, 'ledger.jsonl')), config, previousOwner: readJson(join(dir, 'owner.json'), []) });
   // The run that follows reads these instead of sweeping again.
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify(snapshot, null, 2));
@@ -33,7 +43,7 @@ function main(argv) {
   if (at('--record')) record(at('--record'), snapshot);
   const lanes = {};
   for (const a of actions) lanes[a.lane] = (lanes[a.lane] ?? 0) + 1;
-  console.error(JSON.stringify({ calls: snapshot.calls, verdicts: snapshot.verdicts, lanes, dir }));
+  console.error(JSON.stringify({ calls: snapshot.calls, points: snapshot.points, remaining: snapshot.remaining, reread: snapshot.reread, verdicts: snapshot.verdicts, lanes, dir }));
   return code;
 }
 

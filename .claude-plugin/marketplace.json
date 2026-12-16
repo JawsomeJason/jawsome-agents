@@ -75,7 +75,7 @@
     {
       "name": "babysit-sweep",
       "description": "Keeps open pull requests free of red checks and unanswered threads: batched reads, a tested decide script that sends each pull request to a script, a model or the owner, and an hourly gate. Never merges, marks ready or pings.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "source": "./plugins/babysit-sweep",
       "skills": ["./skills/babysit-sweep"]
     },

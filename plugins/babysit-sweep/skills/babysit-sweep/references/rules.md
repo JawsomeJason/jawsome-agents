@@ -4,6 +4,12 @@
 
 Babysit reads one pull request at a time, at about six calls per poll, so a sweep over twelve open pull requests costs about seventy-two calls and one over a hundred costs hundreds. The sweep reads the same facts for every pull request in a few requests, so the cost grows by two calls per page of pull requests and not per pull request. That keeps a heartbeat cheap enough to run all day.
 
+## Read only what changed
+
+The code host gives one account 5000 GraphQL points an hour, shared by every agent that uses it, and a sweep that runs out fails every other agent too. A full sweep of 103 pull requests cost about 200 points, and the old gate cost the same each hour, because each pull request asked for nested lists of up to 100 review threads and 100 check contexts. `gh pr checks` costs 2 and `gh pr view` costs 1, so the lists were the cost, not the pull requests.
+
+The sweep now lists every open pull request with scalars and one nested node (head commit's rollup state), keys each one on those fields, and reads in full only the pull requests whose key is new or differs from the previous snapshot. The rest reuse their previous row, with its triage fingerprints. When nothing changed, the gate costs the one listing. If the listing shows fewer than `budgetFloor` points left, or the host reports a rate limit, the gate makes no further calls, keeps the old files and exits 1, so a low budget never fails a run. The full read's nested pages are 30 threads and 50 checks, and the overflow paging reads the rest.
+
 ## Pages of 25
 
 A request that reads 100 pull requests with their threads and checks is refused for exceeding the host's resource limits. Pages of 25 pass with the thread bodies read too. The number sits in one constant so a host with a tighter limit can lower it.

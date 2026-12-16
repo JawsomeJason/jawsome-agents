@@ -2,11 +2,37 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "babysit-sweep result",
   "type": "object",
-  "required": ["calls", "verdicts", "prs"],
+  "required": [
+    "calls",
+    "verdicts",
+    "prs"
+  ],
   "properties": {
     "calls": {
       "type": "integer",
       "description": "requests the sweep made to the code host"
+    },
+    "points": {
+      "type": "integer",
+      "description": "summed rateLimit cost of every query the sweep made"
+    },
+    "remaining": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "points left in the hourly budget after the last response"
+    },
+    "resetAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "when the hourly budget resets"
+    },
+    "reread": {
+      "type": "integer",
+      "description": "pull requests read in full; the rest reused their previous row"
     },
     "verdicts": {
       "type": "object",
@@ -58,7 +84,10 @@
             "type": "boolean"
           },
           "author": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "login of the pull request's author"
           },
           "branch": {
@@ -74,11 +103,17 @@
             "description": "the head commit the checks and every action belong to"
           },
           "stackParent": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
             "description": "number of the open pull request whose head branch is this one's base, or null"
           },
           "reviewDecision": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "APPROVED, CHANGES_REQUESTED, REVIEW_REQUIRED or null when no review is required"
           },
           "mergeStateStatus": {
@@ -94,13 +129,19 @@
             "description": "failing checks the config counts (checks, ignoreChecks); kept for readers of 0.1.0",
             "items": {
               "type": "object",
-              "required": ["name", "url"],
+              "required": [
+                "name",
+                "url"
+              ],
               "properties": {
                 "name": {
                   "type": "string"
                 },
                 "url": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -140,24 +181,36 @@
               ],
               "properties": {
                 "path": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "outdated": {
                   "type": "boolean",
                   "description": "the lines it was left on changed since"
                 },
                 "firstAuthor": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "firstIsBot": {
                   "type": "boolean"
                 },
                 "lastAuthor": {
-                  "type": ["string", "null"],
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "description": "who spoke last; the author speaking last means answered"
                 },
                 "line": {
-                  "type": ["integer", "null"]
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 },
                 "comments": {
                   "type": "array",
@@ -165,7 +218,10 @@
                     "type": "object",
                     "properties": {
                       "author": {
-                        "type": ["string", "null"]
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "body": {
                         "type": "string"
@@ -182,6 +238,10 @@
             "items": {
               "$ref": "#/$defs/check"
             }
+          },
+          "changeKey": {
+            "type": "string",
+            "description": "the listing fields joined; the next sweep reads the pull request in full only when this differs"
           }
         }
       }
@@ -190,20 +250,32 @@
   "$defs": {
     "check": {
       "type": "object",
-      "required": ["name", "bucket", "required", "url"],
+      "required": [
+        "name",
+        "bucket",
+        "required",
+        "url"
+      ],
       "properties": {
         "name": {
           "type": "string"
         },
         "bucket": {
-          "enum": ["pass", "fail", "pending"]
+          "enum": [
+            "pass",
+            "fail",
+            "pending"
+          ]
         },
         "required": {
           "type": "boolean",
           "description": "the host requires it to merge"
         },
         "url": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "fingerprint": {
           "type": "string",
@@ -217,7 +289,11 @@
         },
         "signature": {
           "type": "object",
-          "required": ["match", "cause", "remedy"],
+          "required": [
+            "match",
+            "cause",
+            "remedy"
+          ],
           "properties": {
             "match": {
               "type": "string"
@@ -229,7 +305,10 @@
               "type": "string"
             },
             "action": {
-              "enum": ["rerun-failed", "update-branch"]
+              "enum": [
+                "rerun-failed",
+                "update-branch"
+              ]
             }
           }
         }
