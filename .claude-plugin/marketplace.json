@@ -11,20 +11,14 @@
       "description": "Mines a repo's review history into coding standards that agents follow while they write code, and prunes the rules agents already follow.",
       "version": "0.2.1",
       "source": "./plugins/standards",
-      "skills": [
-        "./skills/standards"
-      ]
+      "skills": ["./skills/standards"]
     },
     {
       "name": "playbook",
       "description": "Extends pstack's poteto-mode playbooks with team and personal playbook files, ordered by their extends chains, delivers shared packs of them to any repo, and validates them against each pstack release.",
       "version": "0.15.3",
       "source": "./plugins/playbook",
-      "skills": [
-        "./skills/playbook",
-        "./skills/setup",
-        "./skills/learn"
-      ]
+      "skills": ["./skills/playbook", "./skills/setup", "./skills/learn"]
     },
     {
       "name": "claudecode-smart-usage",
@@ -49,9 +43,7 @@
       "description": "Skills for building against a reference UI: measure screenshots and screen recordings, including sound timing, into tagged, reproducible numbers while spending few image tokens.",
       "version": "0.1.1",
       "source": "./plugins/reference-craft",
-      "skills": [
-        "./skills/reference-measure"
-      ]
+      "skills": ["./skills/reference-measure"]
     },
     {
       "name": "meetings",
@@ -64,49 +56,35 @@
       "description": "Finds a YouTube video from a link, a title or a photo of the player, and saves its timestamped transcript to a file for summaries and quotes. Also lists your own \"Later\" playlist and fetches the transcript of a video you saved there.",
       "version": "0.13.2",
       "source": "./plugins/youtube",
-      "skills": [
-        "./skills/youtube-transcript",
-        "./skills/youtube-later"
-      ]
+      "skills": ["./skills/youtube-transcript", "./skills/youtube-later"]
     },
     {
       "name": "prompt-craft",
       "description": "Prompts the environment instead of the model: specs with up-front evaluation criteria, an audit for skills, and a markdown knowledge base an agent compiles and lints.",
       "version": "0.1.2",
       "source": "./plugins/prompt-craft",
-      "skills": [
-        "./skills/spec",
-        "./skills/skill-audit",
-        "./skills/wiki"
-      ]
+      "skills": ["./skills/spec", "./skills/skill-audit", "./skills/wiki"]
     },
     {
       "name": "choosing-a-model",
       "description": "Picks a model tier and reasoning effort by capability, speed and cost, starts efficiency-first or capability-first, and settles the pick with an eval.",
       "version": "0.1.2",
       "source": "./plugins/choosing-a-model",
-      "skills": [
-        "./skills/choosing-a-model"
-      ]
+      "skills": ["./skills/choosing-a-model"]
     },
     {
       "name": "ping",
       "description": "Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice; a script decides every message and the agent sends it verbatim.",
       "version": "0.4.3",
       "source": "./plugins/ping",
-      "skills": [
-        "./skills/ping"
-      ]
+      "skills": ["./skills/ping"]
     },
     {
       "name": "orca",
       "description": "Runs Orca orchestration by its rules: orca-mode finds each session's role and starts, places and nests workers through scripts that refuse rule-breaking starts; orca-unwind winds a run down without losing work.",
       "version": "0.3.3",
       "source": "./plugins/orca",
-      "skills": [
-        "./skills/orca-mode",
-        "./skills/orca-unwind"
-      ]
+      "skills": ["./skills/orca-mode", "./skills/orca-unwind"]
     },
     {
       "name": "claudecode-styles",
