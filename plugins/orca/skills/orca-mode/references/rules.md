@@ -6,15 +6,15 @@ A session's role decides what it may do, and a brief can be stale or vague about
 
 ## Placement
 
-Starting on the coordinator's own machine first fills it while paired environments sit idle, and an overloaded machine swaps until every session on it slows. The wrapper tries each paired environment before this one and starts on the first that passes. A reading passes when the headroom command exits 0 and its last line is `ok`.
+Starting on the coordinator's own machine first fills it while paired environments sit idle. The wrapper tries each paired environment before this one and starts on the first that passes. The coordinator's own machine never gates a start: when no paired environment passes, the worker starts here with no reading. A reading passes when the headroom command exits 0 and its last line is `ok`.
 
 Two readings a minute apart, because one reading misses a start that is still loading. A measured start raised agent memory from 13 GB to 18.5 GB within 20 seconds and settled near 17 GB by 30 seconds, so a reading taken right after another start sees the machine before that load lands. A minute between readings covers that 30-second climb twice over.
 
-An environment is skipped, with its reason in the start record, when its project is not set up there (`repo missing`), when it does not answer (`remote_runtime_unavailable` and the like), or when headroom says no. A remote headroom reading runs in an Orca terminal on that environment, not over a separate remote shell, because a login that works in Orca's terminals can fail in a plain remote shell. A per-environment command in the table's `headroom.environments` overrides that.
+An environment is skipped, with its reason in the start record, when its project is not set up there (`repo missing`), when it does not answer (`remote_runtime_unavailable` and the like), or when headroom says no. Only remote environments are read. A remote headroom reading runs in an Orca terminal on that environment, not over a separate remote shell, because a login that works in Orca's terminals can fail in a plain remote shell. A per-environment command in the table's `headroom.environments` overrides that.
 
 ## Here
 
-"Run it here" is the user's placement decision, and moving the work elsewhere would override it. Headroom still applies, because the user asked for a place, not for a thrashing machine. When the user also accepts the risk, `--override-headroom` carries their words into the start record, so the audit shows why the reading was ignored.
+"Run it here" is the user's placement decision, and moving the work elsewhere would override it. `--here` places on this machine with no headroom reading. `--override-headroom` matters only for a named remote `--on`, where it carries the user's words into the start record so the audit shows why a failing reading was ignored.
 
 ## Nest
 

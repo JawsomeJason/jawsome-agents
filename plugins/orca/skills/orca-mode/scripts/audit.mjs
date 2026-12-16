@@ -130,7 +130,7 @@ export function audit(entries, { role = 'coordinator', config = loadConfig() } =
       const primary = role === 'coordinator' && !isRetryOrReuse(f);
       const target = f['--on'] || (f['--environment'] && f['--environment'] !== 'local') ? 'remote' : 'local';
       const breaks = checkStart(f, { role, config, via: 'wrapper', spec, dynamic: call.dynamic }).map((p) => p.rule);
-      if (primary && !twoReadingsOn(window, target)) breaks.push('headroom');
+      if (primary && target === 'remote' && !twoReadingsOn(window, target)) breaks.push('headroom');
       if (primary && target === 'local' && !window.some((w) => w.runs.includes('remote'))) breaks.push('remote-first');
       const id = ids[i] ?? null;
       if (id && new RegExp(`${id}[\\s\\S]{0,400}top-level|top-level[\\s\\S]{0,200}${id}`).test(result)) breaks.push('nest');

@@ -2,7 +2,7 @@
 
 `orca-mode` is the front door for every session inside an Orca workspace. It finds the session's role and enforces the orchestration rules through `skills/orca-mode/scripts/orca-mode.mjs`:
 
-- `start` places a primary worker on the first environment with headroom, remote ones first, nests it and checks its model pair and brief.
+- `start` places a primary worker on the first remote environment with headroom, else on this machine with no reading, nests it and checks its model pair and brief.
 - `hook` runs before each shell command and refuses a `worker-start`, a `worker_done` or a `worktree rm` that breaks a rule, naming the fix.
 - `nest` lists workers and helpers not nested under their parent, and `--apply` sets the parent through Orca.
 - `doctor` shows, per environment, headroom, whether the repo is set up, which probes pass and which dev servers outlived their worktree. `doctor --fix` stops those servers.

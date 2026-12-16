@@ -143,15 +143,36 @@ test('degraded environments are skipped with a reason: repo missing, unreachable
   writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), unreachable: ['down-env'] }));
   const doc = JSON.parse(run(s, ['start', '--dry-run', '--json', '--kind', 'mechanical', '--', '--spec', 'x', '--agent', 'a']).out);
   assert.equal(doc.placement.environment, 'local');
-  assert.deepEqual(doc.placement.tried.slice(0, 3).map((t) => t.skipped ?? (t.ok ? 'ok' : 'no headroom')), ['repo missing', 'remote_runtime_unavailable', 'no headroom']);
+  assert.equal(doc.placement.tried.length, 3);
+  assert.deepEqual(doc.placement.tried.map((t) => t.skipped ?? (t.ok ? 'ok' : 'no headroom')), ['repo missing', 'remote_runtime_unavailable', 'no headroom']);
 });
 
-test('no headroom anywhere refuses; an explicit run-here passes only with the user words recorded', () => {
+test('this machine never gates a start: a failing headroom command still places a primary here, with no local reading', () => {
   const s = scratch({ table: { ...TABLE, headroom: { command: 'echo no; exit 1', intervalSeconds: 0 } } });
-  assert.equal(run(s, ['start', '--dry-run', '--kind', 'build', '--', '--spec', 'x', '--agent', 'a']).code, 2);
-  const r = run(s, ['start', '--dry-run', '--json', '--here', '--override-headroom', 'run it here anyway', '--kind', 'build', '--', '--spec', 'x', '--agent', 'a']);
+  const r = run(s, ['start', '--dry-run', '--json', '--kind', 'build', '--', '--spec', 'x', '--agent', 'a']);
   assert.equal(r.code, 0);
-  assert.equal(JSON.parse(r.out).placement.override, 'run it here anyway');
+  const doc = JSON.parse(r.out);
+  assert.equal(doc.placement.environment, 'local');
+  assert.deepEqual(doc.placement.tried, []);
+});
+
+test('a remote that fails headroom is passed over for this machine; a named remote refuses unless the user words are recorded', () => {
+  const s = scratch({ hosts: [{ kind: 'environment', name: 'tight-env', id: 'tight-env' }], setups: { 'tight-env': [{ projectId: 'github:org/repo', setupState: 'ready', repoId: 'r2', kind: 'git', hostId: 'local', path: '/srv' }] } });
+  const open = JSON.parse(run(s, ['start', '--dry-run', '--json', '--kind', 'build', '--', '--spec', 'x', '--agent', 'a']).out);
+  assert.equal(open.placement.environment, 'local');
+  assert.deepEqual(open.placement.tried.map((t) => [t.environment, t.ok]), [['tight-env', false]]);
+  const named = ['start', '--dry-run', '--json', '--kind', 'build'];
+  assert.equal(run(s, [...named, '--', '--on', 'tight-env', '--spec', 'x', '--agent', 'a']).code, 2);
+  const forced = run(s, [...named, '--override-headroom', 'use it anyway', '--', '--on', 'tight-env', '--spec', 'x', '--agent', 'a']);
+  assert.equal(forced.code, 0);
+  assert.equal(JSON.parse(forced.out).placement.override, 'use it anyway');
+});
+
+test('--here places on this machine without reading headroom, even with a remote that would pass', () => {
+  const s = scratch({ hosts: [{ kind: 'environment', name: 'remote-env', id: 'remote-env' }], setups: { 'remote-env': [{ projectId: 'github:org/repo', setupState: 'ready', repoId: 'r1', kind: 'git', hostId: 'local', path: '/srv/repo' }] }, table: { ...TABLE, headroom: { command: 'echo no; exit 1', intervalSeconds: 0 } } });
+  const doc = JSON.parse(run(s, ['start', '--dry-run', '--json', '--here', '--kind', 'build', '--', '--spec', 'x', '--agent', 'a']).out);
+  assert.equal(doc.placement.environment, 'local');
+  assert.deepEqual(doc.placement.tried, []);
 });
 
 test('nest lists a helper that is not nested and --apply sets its parent through Orca', () => {
@@ -169,13 +190,13 @@ test('nestPlan treats a helper sharing its parent worktree as nested and a remov
   assert.deepEqual(nestPlan(rows, [{ id: 'w1' }], 'w0').map((p) => p.status), ['not-nested', 'shares-parent-worktree', 'worktree-gone']);
 });
 
-test('audit counts two headroom readings a minute apart and flags a start without them', () => {
+test('audit counts two headroom readings a minute apart and flags a remote start without them, never a local one', () => {
   const use = (ts, id, command) => ({ type: 'assistant', uuid: id, timestamp: ts, message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } });
   const result = (id, text) => ({ type: 'user', uuid: `r${id}`, message: { content: [{ type: 'tool_result', tool_use_id: id, content: text }] } });
   const start = 'orca orchestration worker-start --environment local --worktree new-child --agent a --model model-large --effort medium --spec x';
-  const entries = [use('2026-01-01T00:00:00Z', '1', 'headroom'), use('2026-01-01T00:01:00Z', '2', 'ssh box headroom; headroom'), use('2026-01-01T00:01:05Z', '3', start), result('3', 'dispatchId=ctx_aaaaaaaaaaaa'), use('2026-01-01T00:02:00Z', '4', start)];
+  const entries = [use('2026-01-01T00:00:00Z', '1', 'headroom'), use('2026-01-01T00:01:00Z', '2', 'ssh box headroom; headroom'), use('2026-01-01T00:01:05Z', '3', start), result('3', 'dispatchId=ctx_aaaaaaaaaaaa'), use('2026-01-01T00:02:00Z', '4', start), use('2026-01-01T00:03:00Z', '5', start.replace('--environment local', '--on box'))];
   const report = audit(entries, { config: TABLE });
-  assert.deepEqual(report.rows.map((r) => r.breaks), [[], ['headroom', 'remote-first']]);
+  assert.deepEqual(report.rows.map((r) => r.breaks), [[], ['remote-first'], ['headroom']]);
   assert.equal(report.rules.headroom.broke, 1);
 });
 
