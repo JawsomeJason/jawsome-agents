@@ -82,7 +82,27 @@ test("one search reads every field the plan needs, in the shape the plan has alw
 test("the search asks for open, non-draft pull requests of the user in the configured repos", () => {
   const client = fakeClient();
   fetchPrs({ repos: ["example-org/web", "example-org/api"], config, client });
-  assert.equal(client.searches[0], "is:pr is:open draft:false author:@me repo:example-org/web repo:example-org/api");
+  assert.equal(client.searches[0], "is:pr is:open draft:false (author:@me OR author:app/dependabot OR author:app/renovate) repo:example-org/web repo:example-org/api");
+});
+
+test("the dependency-bot authors in the search come from the config", () => {
+  const client = fakeClient();
+  fetchPrs({ repos: config.repos, config: { ...config, botAuthors: ["app/other"] }, client });
+  assert.equal(client.searches[0], "is:pr is:open draft:false (author:@me OR author:app/other) repo:example-org/web");
+});
+
+test("the review decision, the ready time and a bot-opened thread are read", () => {
+  const thread = { isResolved: false, opener: { nodes: [{ author: { __typename: "Bot" } }] }, comments: { nodes: [{ author: { login: "robot" } }] } };
+  const pages = [{ pageInfo: { hasNextPage: false }, nodes: [node(5000, { reviewDecision: "APPROVED", createdAt: "2030-01-01T00:00:00Z", readied: { nodes: [{ createdAt: "2030-01-05T00:00:00Z" }] }, reviewThreads: { nodes: [thread] } }), node(5001, { createdAt: "2030-01-02T00:00:00Z", readied: { nodes: [] } })] }];
+  const client = fakeClient({ pages });
+  const [a, b] = fetchPrs({ repos: config.repos, config, client });
+  assert.equal(a.reviewDecision, "APPROVED");
+  assert.equal(a.readyAt, "2030-01-05T00:00:00Z");
+  assert.deepEqual(a.threads, [{ resolved: false, lastAuthor: "robot", bot: true }]);
+  assert.equal(b.reviewDecision, null);
+  assert.equal(b.readyAt, "2030-01-02T00:00:00Z");
+  assert.match(client.log[0].what, /reviewDecision/);
+  assert.match(client.log[0].what, /READY_FOR_REVIEW_EVENT/);
 });
 
 test("the call count does not grow with the number of pull requests", () => {

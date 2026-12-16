@@ -16,6 +16,8 @@
       ]
     }
   },
+  "botAuthors": ["app/dependabot", "app/renovate"],
+  "readySince": "2030-01-01",
   "ticketRegex": "[A-Z]{2,}-\\d+",
   "ticketBaseUrl": "<tracker browse URL ending in a slash>",
   "timezone": "America/New_York",

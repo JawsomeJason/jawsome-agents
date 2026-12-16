@@ -11,6 +11,7 @@ export const defaultConfigPath = () => join(homedir(), '.config', 'jawsome', 'pi
 export const planPathFor = (configPath, config) => config.planFile ?? join(dirname(configPath), 'ping-plan.json');
 
 const BOT = /\[bot\]$|^app\/|bot$/i;
+const BOT_AUTHORS = ['app/dependabot', 'app/renovate'];
 const isHuman = (login, author) => !!login && login !== author && !BOT.test(login);
 const tsMs = (ts) => Number(ts) * 1000;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -131,16 +132,19 @@ export function findThread(history, config, pr) {
 
 const date = (s) => Date.parse(s);
 
-export function decide(pr, thread, config) {
+export function decide(pr, thread, config, now = new Date()) {
   if (pr.state !== 'OPEN') return { skip: pr.state === 'MERGED' ? 'merged' : 'closed' };
   if (pr.isDraft) return { skip: 'draft' };
   const reviews = (pr.reviews ?? []).filter((r) => !r.bot && isHuman(r.author, pr.author));
   const current = (pr.latestReviews ?? []).filter((r) => !r.bot && isHuman(r.author, pr.author));
-  if (current.some((r) => r.state === 'APPROVED')) return { skip: 'already approved' };
+  if (pr.reviewDecision === 'APPROVED' || (pr.reviewDecision == null && current.some((r) => r.state === 'APPROVED'))) return { skip: 'already approved' };
   if (pr.conflicting) return { skip: 'merge conflicts' };
   if ((pr.checks ?? []).some((c) => c.bucket === 'fail')) return { skip: 'required checks failing' };
-  if ((pr.checks ?? []).some((c) => c.bucket === 'pending')) return { skip: 'CI pending' };
-  if (!thread) return { post: true };
+  if ((pr.threads ?? []).some((t) => !t.resolved && t.bot)) return { skip: 'unresolved bot review thread' };
+  if (!thread) {
+    const since = Date.parse(config.readySince ?? '');
+    return since && Date.parse(pr.readyAt) < since ? { owner: `ready before ${config.readySince} and never asked` } : { post: true };
+  }
 
   const lastUser = Math.max(...thread.messages.filter((m) => m.user === config.user).map((m) => tsMs(m.ts)));
   const lastReview = Math.max(0, ...reviews.map((r) => date(r.submittedAt)));
@@ -163,7 +167,7 @@ export function decide(pr, thread, config) {
     return { needsReply: last, changed: reasons.map((r) => r.code) };
   }
   if (reasons.length) return { reping: reasons };
-  return { skip: 'nothing changed since the last ping or review' };
+  return nudgeState(pr, thread, reviews, config, now.getTime()) ?? { skip: 'nothing changed since the last ping or review' };
 }
 
 const andList = (ids) => new Intl.ListFormat('en-US').format(ids.map((id) => `<@${id}>`));
@@ -198,6 +202,67 @@ export function offHours(now, config) {
   const t = localParts(now, config.timezone);
   if (h.weekdays.includes(t.day) && t.minutes >= toMin(h.start) && t.minutes < toMin(h.end)) return null;
   return `outside working hours (${h.start}-${h.end} ${h.weekdays.join(', ')} ${config.timezone ?? 'UTC'})`;
+}
+
+const inHours = (p, h) => h.weekdays.includes(p.day) && p.minutes >= toMin(h.start) && p.minutes < toMin(h.end);
+
+export function openingAtOrAfter(t, config) {
+  const h = config.hours;
+  if (!h) return t;
+  for (let i = 0; i < 400; i++) {
+    const p = localParts(new Date(t), config.timezone);
+    if (inHours(p, h)) return t;
+    const open = toMin(h.start);
+    const step = h.weekdays.includes(p.day) && p.minutes < open ? open - p.minutes : 1440 - p.minutes;
+    t += Math.max(step, 1) * 60000;
+  }
+  throw new Error('no working hours in the next 400 steps; check "hours"');
+}
+
+export function addWorkingMs(from, ms, config) {
+  const h = config.hours;
+  if (!h) return from + ms;
+  let t = openingAtOrAfter(from, config);
+  for (let left = ms, i = 0; i < 400; i++) {
+    const today = (toMin(h.end) - localParts(new Date(t), config.timezone).minutes) * 60000;
+    if (left <= today) return t + left;
+    left -= today;
+    t = openingAtOrAfter(t + today, config);
+  }
+  throw new Error('working time did not add up; check "hours"');
+}
+
+export const NUDGE_AFTER_MS = 4 * 3600000;
+export const NUDGE_AT = '16:00';
+export const NUDGE_PHRASE = 'is still waiting for a review';
+
+export function nudgeSlot(due, config) {
+  const p = localParts(new Date(due), config.timezone);
+  const at = toMin(NUDGE_AT);
+  return p.minutes <= at ? due + (at - p.minutes) * 60000 : openingAtOrAfter(due + (1440 - p.minutes) * 60000, config);
+}
+
+export const isNudge = (m) => (m.text ?? '').includes(NUDGE_PHRASE);
+
+export function nudgeText(pr, config, multiRepo) {
+  const ids = pendingSlackIds(pr, config);
+  return `${ids.length ? `${andList(ids)}, ` : ''}${label(pr, multiRepo)} ${NUDGE_PHRASE}`;
+}
+
+const reacted = (m, user) => (m.reactions ?? []).some((r) => (r.users ? r.users.some((u) => u !== user) : r.count > 0));
+
+export function nudgeState(pr, thread, reviews, config, now) {
+  const mine = thread.messages.filter((m) => m.user === config.user && urlRe(pr.url).test(m.text ?? ''));
+  const asks = mine.filter((m) => !isNudge(m));
+  if (!asks.length) return null;
+  const lastAsk = Math.max(...asks.map((m) => tsMs(m.ts)));
+  const nudges = mine.filter((m) => isNudge(m) && tsMs(m.ts) > lastAsk);
+  const since = nudges.length ? Math.max(...nudges.map((m) => tsMs(m.ts))) : lastAsk;
+  const answered = thread.messages.some((m) => (m.user !== config.user && tsMs(m.ts) > lastAsk) || (tsMs(m.ts) >= lastAsk && reacted(m, config.user)));
+  if (answered || reviews.some((r) => date(r.submittedAt) > lastAsk)) return null;
+  const due = addWorkingMs(since, NUDGE_AFTER_MS, config);
+  if (nudges.length) return now >= due ? { owner: 'asked and nudged, no reaction, reply or review' } : { skip: 'nudged, waiting for a reaction' };
+  return now >= nudgeSlot(due, config) ? { nudge: true } : { skip: 'asked, waiting for a reaction' };
 }
 
 // ---- plan ----
@@ -243,7 +308,7 @@ export function buildPlan({ prs: allPrs, history: allHistory, config, now = new 
   };
   for (const channel of new Set(allPrs.map((p) => channelOf(p, config)))) {
     const prs = allPrs.filter((p) => channelOf(p, config) === channel);
-    planChannel({ prs, history: historyOf(allHistory, channel, config), config, channel, add });
+    planChannel({ prs, history: historyOf(allHistory, channel, config), config, channel, add, now });
   }
   const hold = offHours(now, config);
   const final = hold
@@ -262,7 +327,7 @@ function groupPosts(prs, layout, posting) {
   return res;
 }
 
-function planChannel({ prs, history, config, channel, add }) {
+function planChannel({ prs, history, config, channel, add, now }) {
   const base = { channel_id: channel, reply_broadcast: false, unfurl_app_links: false };
   const multi = new Set(prs.map((p) => p.repo)).size > 1;
   const layout = config.layouts?.[channel];
@@ -270,7 +335,7 @@ function planChannel({ prs, history, config, channel, add }) {
   const seen = new Map(
     prs.map((pr) => {
       const thread = findThread(history, config, pr);
-      const d = decide(pr, thread, config);
+      const d = decide(pr, thread, config, now);
       const parentOut = d.post && pr.parent && !prs.some((p) => p.repo === pr.repo && p.number === pr.parent) && !findThread(history, config, { url: parentUrl(pr) });
       return [pr, { thread, d, parentOut }];
     }),
@@ -280,6 +345,8 @@ function planChannel({ prs, history, config, channel, add }) {
     const { thread, d, parentOut } = seen.get(pr);
     if (parentOut) add({ kind: 'skip', pr: ref(pr), reason: `parent #${pr.parent} not pinged` });
     else if (d.skip) add({ kind: 'skip', pr: ref(pr), reason: d.skip });
+    else if (d.owner) add({ kind: 'needs-owner', pr: ref(pr), channel_id: channel, ...(thread ? { thread_ts: thread.ts } : {}), reason: d.owner });
+    else if (d.nudge) add({ kind: 'send', pr: ref(pr), args: { ...base, thread_ts: thread.ts, message: nudgeText(pr, config, multi) } });
     else if (d.post) {
       let gi = -1;
       if (layout) {
@@ -341,6 +408,7 @@ export function preview(plan) {
   return plan.actions
     .map((a) => {
       if (a.kind === 'skip') return `skip  ${a.pr}: ${a.reason}`;
+      if (a.kind === 'needs-owner') return `needs-owner  ${a.pr}: ${a.reason}`;
       if (a.kind === 'hold') return `hold  ${[a.pr].flat().join(', ')}: ${a.reason}`;
       if (a.kind === 'needs-reply') return `needs-reply  ${a.channel_id} ${a.pr}: thread ${a.thread_ts}, "${a.question.text}"`;
       const where = a.args.thread_ts ? `thread ${a.args.thread_ts}` : a.threadTsFrom ? `thread of ${a.threadTsFrom}` : 'top-level';
@@ -380,13 +448,16 @@ const PR_FIELDS = `id number title url isDraft state headRefName baseRefName mer
   reviewRequests(first:50){nodes{requestedReviewer{__typename ... on User{login} ... on Team{slug}}}}
   reviews(last:100){nodes{author{__typename login} state submittedAt}}
   latestReviews(first:100){nodes{author{__typename login} state submittedAt}}
-  reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login}}}}}
-  commits(last:100){nodes{commit{committedDate}}}`;
+  reviewThreads(first:100){nodes{isResolved opener:comments(first:1){nodes{author{__typename}}} comments(last:1){nodes{author{login}}}}}
+  commits(last:100){nodes{commit{committedDate}}}
+  createdAt reviewDecision
+  readied:timelineItems(last:1,itemTypes:[READY_FOR_REVIEW_EVENT]){nodes{... on ReadyForReviewEvent{createdAt}}}`;
 
 const SEARCH = `query($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{... on PullRequest{${PR_FIELDS}}}}}`;
 
-function searchOpen(repos, client) {
-  const q = `is:pr is:open draft:false author:@me ${repos.map((r) => `repo:${r}`).join(' ')}`;
+function searchOpen(repos, client, config) {
+  const authors = ['@me', ...(config.botAuthors ?? BOT_AUTHORS)].map((a) => `author:${a}`).join(' OR ');
+  const q = `is:pr is:open draft:false (${authors}) ${repos.map((r) => `repo:${r}`).join(' ')}`;
   const found = [];
   for (let after; ; ) {
     const { search } = client.graphql(SEARCH, after ? { q, after } : { q });
@@ -422,11 +493,13 @@ function toPr(n, repos) {
     isDraft: n.isDraft,
     state: n.state,
     author: n.author?.login,
+    reviewDecision: n.reviewDecision ?? null,
+    readyAt: nodes(n.readied)[0]?.createdAt ?? n.createdAt ?? null,
     reviewRequests: nodes(n.reviewRequests).map((q) => ({ login: q.requestedReviewer?.login, slug: q.requestedReviewer?.slug })),
     reviews: nodes(n.reviews).map(review),
     latestReviews: nodes(n.latestReviews).map(review),
     commits: nodes(n.commits).map((c) => ({ date: c.commit.committedDate })),
-    threads: nodes(n.reviewThreads).map((t) => ({ resolved: t.isResolved, lastAuthor: t.comments.nodes[0]?.author?.login })),
+    threads: nodes(n.reviewThreads).map((t) => ({ resolved: t.isResolved, lastAuthor: t.comments.nodes[0]?.author?.login, bot: t.opener?.nodes[0]?.author?.__typename === 'Bot' })),
   };
 }
 
@@ -490,7 +563,7 @@ function fillParents(items, client) {
 }
 
 export function fetchPrs({ repos, refs, config, client = ghClient() }) {
-  const found = refs ? fetchRefs(refs, client) : searchOpen(repos, client);
+  const found = refs ? fetchRefs(refs, client) : searchOpen(repos, client, config);
   const items = found.map((n) => ({ n, pr: toPr(n, config.repos) }));
   fillChecks(items, client);
   fillParents(items, client);

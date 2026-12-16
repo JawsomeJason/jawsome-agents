@@ -3,11 +3,11 @@
   "title": "pinger replay",
   "description": "Output of scripts/pinger-replay.mjs: replay.json, replay-user-asks.csv and replay-script-only.csv.",
   "type": "object",
-  "required": ["summary", "userRows", "extras"],
+  "required": ["summary", "userRows", "extras", "owners"],
   "properties": {
     "summary": {
       "type": "object",
-      "description": "Counts: moments (ask messages replayed), userAsks (ask and pull request pairs), userSentByOutcome, scriptSendsKind, skipReasons, notInPlanReasons, holdReasons, scriptOnlyEpisodes, scriptOnlyRaw, scriptOnlyByKind, scriptOnlyHeld, scriptOnlyAskedLater, scriptOnlyNeverAsked, medianLagH, scriptOnlyFinal, errors."
+      "description": "Counts: moments (ask messages replayed), userAsks (ask and pull request pairs), userSentByOutcome, scriptSendsKind, skipReasons, notInPlanReasons, holdReasons, scriptOnlyEpisodes, scriptOnlyRaw, scriptOnlyNeedsOwner, scriptOnlyNeedsOwnerPredatingRecord, scriptOnlyByKind, scriptOnlyHeld, scriptOnlyAskedLater, scriptOnlyNeverAsked, medianLagH, scriptOnlyFinal, errors."
     },
     "userRows": {
       "type": "array",
@@ -23,9 +23,24 @@
           "plan_thread": { "type": ["boolean", "string"], "description": "For a send, whether the plan would put it in a thread" },
           "predates_record": { "type": "boolean", "description": "The pull request was opened before the saved record began, so its earlier asks may be missing" },
           "scripted": { "type": "boolean" },
-          "outcome": { "enum": ["script sends", "script holds", "script replies", "script skips", "not in plan"] },
+          "outcome": { "enum": ["script sends", "script holds", "script replies", "script skips", "script needs owner", "not in plan"] },
           "reason": { "type": "string", "description": "For a send, post or reping. For a hold or skip, the reason in the plan. For not in plan, why the pull request was outside the run." },
           "error": { "type": "string", "description": "The plan could not be built at this moment" }
+        }
+      }
+    },
+    "owners": {
+      "type": "array",
+      "description": "Pull requests the script would list as needs-owner that the user's message did not name, one per pull request.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pr": { "type": "string" },
+          "at": { "type": "string", "description": "Local time of the first moment" },
+          "reason": { "type": "string" },
+          "predatesRecord": { "type": "boolean" },
+          "askedLater": { "type": "boolean" },
+          "lag_h": { "type": ["number", "null"] }
         }
       }
     },
@@ -37,7 +52,7 @@
         "properties": {
           "pr": { "type": "string" },
           "at": { "type": "string", "description": "Local time of the first moment the script would send it" },
-          "kind": { "enum": ["post", "reping"] },
+          "kind": { "enum": ["post", "reping", "nudge"] },
           "held": { "type": "boolean", "description": "The plan held it because the moment was outside working hours" },
           "message": { "type": "string", "description": "The text the plan carried" },
           "predatesRecord": { "type": "boolean", "description": "Opened before the saved record began. Left out of the summary counts." },
