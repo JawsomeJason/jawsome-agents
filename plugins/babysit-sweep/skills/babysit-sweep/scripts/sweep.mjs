@@ -7,8 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { splitChecks } from './decide.mjs';
 
 export const PAGE = Math.max(1, Number.parseInt(process.env.SWEEP_PAGE ?? '', 10) || 25);
-/** The listing reads only scalars, so it pages wide. */
-export const LIST_PAGE = 100;
+/** Wide, but 100 pull requests with mergeable and mergeStateStatus is refused by the host in a live run. */
+export const LIST_PAGE = 50;
 const RATE = 'rateLimit{cost remaining resetAt}';
 
 const quietEnv = () => ({ ...process.env, GH_NO_UPDATE_NOTIFIER: '1', GH_PROMPT_DISABLED: '1' });
