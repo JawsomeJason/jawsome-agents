@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "babysit-sweep gate",
-  "description": "gate.mjs exits 0 when there is script or model work or the owner's rows changed, 1 when quiet, 2 on an error. It writes snapshot.json (sweep schema, triaged), actions.json (decide schema) and owner.json, this shape, to its state directory, and prints its counts to stderr.",
+  "description": "gate.mjs exits 0 when there is script or model work or the owner's rows changed, 1 when quiet or when the hourly budget is under `budgetFloor` or the host reports a rate limit (it then makes no further calls and keeps the old files), 2 on an error. It writes snapshot.json (sweep schema, triaged), actions.json (decide schema) and owner.json, this shape, to its state directory, and prints its counts, with `points`, `remaining` and `reread`, to stderr.",
   "type": "array",
   "items": {
     "type": "string",
