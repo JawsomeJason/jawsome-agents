@@ -9,7 +9,7 @@ argument-hint: "<the job, or the model choice in question>"
 
 The pick is a trade between capability, speed and cost, and only an eval on the job's own prompts settles it. Every step below states its reason, so it still applies when the lineup changes.
 
-A subagent or worker spawned in a session follows the operator's own model policy where one exists (`~/.claude/orca-models.json` and `~/.agents/orca.md`); this skill does not restate it.
+A subagent or worker spawned in a session follows the operator's own model policy where one exists (a model table in their user config); this skill does not restate it.
 
 ## 1. Name the criteria
 

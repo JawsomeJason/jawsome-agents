@@ -184,7 +184,8 @@
         "\\bMEMORY\\.md\\b",
         "\\bCLAUDE\\.local\\.md\\b",
         "\\bauto-memory\\b",
-        "\\bGoogle Drive\\b"
+        "\\bGoogle Drive\\b",
+        "\\b(?:10|192\\.168|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))\\.\\d+\\.\\d+(?:\\.\\d+)?\\b"
       ]
     }
   ]

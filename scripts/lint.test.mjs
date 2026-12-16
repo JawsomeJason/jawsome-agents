@@ -39,6 +39,7 @@ const expected = {
   'node-modules': 'package-file',
   'org-term': 'org-term',
   'package-file': 'package-file',
+  'private-ip': 'org-term',
   'script-schema': 'script-schema',
   'time-word': 'time-word',
   'url-allowlist': 'url-allowlist',

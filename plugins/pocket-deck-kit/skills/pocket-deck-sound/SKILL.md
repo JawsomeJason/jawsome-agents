@@ -1,6 +1,6 @@
 ---
 name: pocket-deck-sound
-description: 'Sound design for a private, non-monetized replica of the original mobile pocket card game: what each moment sounds like, properly-licensed sound sources, layering and synthesis recipes, and the Web Audio bus, haptics and loudness rules. Use whenever the replica needs a sound, music bed, haptic, volume setting or audio-related fix, or a licence question about a sample. Reach for it even when the ask is picking one sample or audio that feels laggy or quiet on phones. Siblings: `pocket-card-rules` for gameplay, `pocket-deck-glyphs` for symbols and fonts, and `pocket-deck-playbook` for which skill applies.'
+description: "Sound design for a private, non-monetized replica of the original mobile pocket card game: what each moment sounds like, properly-licensed sound sources, layering and synthesis recipes, and the Web Audio bus, haptics and loudness rules. Use whenever the replica needs a sound, music bed, haptic, volume setting or audio-related fix, or a licence question about a sample. Reach for it even when the ask is picking one sample or audio that feels laggy or quiet on phones. Siblings: `pocket-card-rules` for gameplay, `pocket-deck-glyphs` for symbols and fonts, and `pocket-deck-playbook` for which skill applies."
 ---
 
 # Pocket Deck sound

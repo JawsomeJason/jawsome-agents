@@ -10,6 +10,8 @@ const SKIP_DIRS = new Set(['.git', 'node_modules']);
 // Names of real people, employers and private packages stay out of this public file. A maintainer keeps them in
 // a private list outside the repo and points this variable at it; its patterns join org-term.
 const PRIVATE_ENV = 'STANDARDS_LINT_PRIVATE_DENYLIST';
+const LOCAL_LIST = fileURLToPath(new URL('../.lint-private.json', import.meta.url));
+if (process.env[PRIVATE_ENV] === undefined && existsSync(LOCAL_LIST)) process.env[PRIVATE_ENV] = LOCAL_LIST;
 if (process.env[PRIVATE_ENV]) {
   let extra;
   try {
