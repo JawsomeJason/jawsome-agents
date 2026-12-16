@@ -98,7 +98,7 @@ test("beyond one page of full reads the cost grows by two calls per page, never 
   const n = PAGE * 3 + 1;
   const { calls, prs } = sweep({ repos: REPOS, client: fakeClient({ nodes: Array.from({ length: n }, (_, i) => clone(300, i)) }) });
   assert.equal(prs.length, n);
-  assert.equal(calls, 1 + 2 * Math.ceil(n / PAGE));
+  assert.equal(calls, Math.ceil(n / LIST_PAGE) + 2 * Math.ceil(n / PAGE));
 });
 
 test("drafts are left out of the search unless asked for", () => {
