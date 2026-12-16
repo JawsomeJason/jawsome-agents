@@ -570,17 +570,29 @@ export function fetchPrs({ repos, refs, config, client = ghClient() }) {
 
 const CODEOWNERS_PATHS = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'];
 
+// GitHub answers 404 for a branch with no classic protection.
+function requiresCodeOwners(client, repo, branch) {
+  const rules = client.rest(`repos/${repo}/rules/branches/${encodeURIComponent(branch)}`);
+  const pullRequest = rules.filter((x) => x.type === 'pull_request');
+  if (pullRequest.length) return pullRequest.some((x) => x.parameters?.require_code_owner_review);
+  try {
+    return !!client.rest(`repos/${repo}/branches/${encodeURIComponent(branch)}/protection`).required_pull_request_reviews?.require_code_owner_reviews;
+  } catch (e) {
+    if (/HTTP 404/.test(`${e.message}${e.stderr ?? ''}`)) return false;
+    throw e;
+  }
+}
+
 export function fetchOwners(prs, config, client = ghClient()) {
   const owners = { repos: {}, teams: {} };
   const grouped = prs.filter((p) => p.state === 'OPEN' && !p.isDraft && config.layouts?.[channelOf(p, config)]);
   const wanted = grouped.map((p) => ({ repo: p.repo, branch: ownerBase(p, prs) })).filter((w) => w.branch);
   for (const { repo, branch } of new Map(wanted.map((w) => [ownerKey(w.repo, w.branch), w])).values()) {
     const [o, r] = repo.split('/');
-    const rules = client.rest(`repos/${repo}/rules/branches/${encodeURIComponent(branch)}`);
     const files = CODEOWNERS_PATHS.map((path, i) => `f${i}:object(expression:${J(`${branch}:${path}`)}){... on Blob{text}}`).join(' ');
     const found = client.graphql(`query{repository(owner:${J(o)},name:${J(r)}){${files}}}`).repository;
     const codeowners = CODEOWNERS_PATHS.map((_, i) => found[`f${i}`]?.text).find((t) => t != null) ?? '';
-    owners.repos[ownerKey(repo, branch)] = { codeowners, requireCodeOwners: rules.some((x) => x.type === 'pull_request' && x.parameters?.require_code_owner_review) };
+    owners.repos[ownerKey(repo, branch)] = { codeowners, requireCodeOwners: requiresCodeOwners(client, repo, branch) };
   }
   for (const team of new Set(grouped.flatMap((p) => config.layouts[channelOf(p, config)].groups.filter((g) => g.mention && !g.ask).map((g) => g.team)))) {
     const [org, slug] = team.split('/');
