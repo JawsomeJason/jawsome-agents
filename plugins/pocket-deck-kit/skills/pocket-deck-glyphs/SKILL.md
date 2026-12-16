@@ -1,6 +1,6 @@
 ---
 name: pocket-deck-glyphs
-description: 'Original Energy-type and rarity glyphs and two bundled open-licence fonts (Cabin for text, Jost for numerals) for a private, non-monetized pocket card game in the style of the original mobile card game. The glyphs ship as SVG files and as CSS mask variables that take any colour. Use when a screen needs an Energy-type or rarity symbol, when choosing or loading the game''s fonts, or when changing or rebuilding a glyph. Reach for it even when the ask is one icon or one font weight. Siblings: `pocket-card-rules` for gameplay, `pocket-deck-sound` for audio, and `pocket-deck-playbook` for which skill applies.'
+description: "Original Energy-type and rarity glyphs and two bundled open-licence fonts (Cabin for text, Jost for numerals) for a private, non-monetized pocket card game in the style of the original mobile card game. The glyphs ship as SVG files and as CSS mask variables that take any colour. Use when a screen needs an Energy-type or rarity symbol, when choosing or loading the game's fonts, or when changing or rebuilding a glyph. Reach for it even when the ask is one icon or one font weight. Siblings: `pocket-card-rules` for gameplay, `pocket-deck-sound` for audio, and `pocket-deck-playbook` for which skill applies."
 compatibility: The tools need Python 3. fetch_fonts.py also needs npm, and only when a font file is missing.
 ---
 

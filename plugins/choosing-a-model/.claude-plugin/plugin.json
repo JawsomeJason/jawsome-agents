@@ -1,7 +1,7 @@
 {
   "name": "choosing-a-model",
   "description": "Picks a model tier and reasoning effort by capability, speed and cost, starts efficiency-first or capability-first, and settles the pick with an eval.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "author": {
     "name": "Jason Featheringham",
     "email": "jason@jawsomejason.com"
