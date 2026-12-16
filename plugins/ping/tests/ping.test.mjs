@@ -43,6 +43,7 @@ const kinds = (p) => p.actions.map((a) => a.kind);
 const link = (n) => `<https://git.example/org/web/pull/${n}|#${n}>`;
 
 // A pinged PR: our top-level post at t0, with optional replies.
+const recent = sec('2030-01-15T14:00:00Z');
 const pinged = (n, replies = [], ts = sec('2030-01-12T12:00:00Z')) => [{ ts, user: 'UME', text: `${link(n)}: Title ${n}`, replies }];
 
 test('one PR: link, title, linked ticket from the branch; no greeting', () => {
@@ -110,9 +111,9 @@ test('team review request maps through its slug', () => {
 });
 
 test('thread reuse: a pinged PR is never posted top-level again', () => {
-  const p = plan([pr(1)], pinged(1));
+  const p = plan([pr(1)], pinged(1, [], recent));
   assert.deepEqual(kinds(p), ['skip']);
-  assert.equal(p.actions[0].reason, 'nothing changed since the last ping or review');
+  assert.equal(p.actions[0].reason, 'asked, waiting for a reaction');
 });
 
 test('thread lookup: matches the exact URL, not a longer PR number, and only our messages', () => {
@@ -166,7 +167,7 @@ test('no re-ping when feedback has no new commit, or a thread still awaits the a
 
 test('bots and the author are not reviewers', () => {
   const only = { reviews: [{ author: 'ci[bot]', state: 'COMMENTED', submittedAt: '2030-01-13T00:00:00Z' }, { author: 'me', state: 'COMMENTED', submittedAt: '2030-01-13T00:00:00Z' }] };
-  assert.equal(plan([feedback(only)], pinged(1)).actions[0].kind, 'skip');
+  assert.equal(plan([feedback(only)], pinged(1, [], recent)).actions[0].kind, 'skip');
   const approvedByBot = pr(1, { latestReviews: [{ author: 'ci[bot]', state: 'APPROVED' }] });
   assert.equal(plan([approvedByBot]).actions[0].kind, 'send');
   const approvedByApp = pr(1, { latestReviews: [{ author: 'cursor', bot: true, state: 'APPROVED' }] });
@@ -188,15 +189,15 @@ test('no needs-reply when our message is last, or the last message is not a ques
   assert.equal(plan([pr(1)], thanks).actions[0].kind, 'skip');
 });
 
-test('skips with reasons: draft, closed, merged, already approved, conflicts, failing checks, CI pending', () => {
+test('skips with reasons: draft, closed, merged, approved decision, conflicts, failing checks, unresolved bot thread', () => {
   const reasons = (o) => plan([pr(1, o)]).actions[0].reason;
   assert.equal(reasons({ isDraft: true }), 'draft');
   assert.equal(reasons({ state: 'CLOSED' }), 'closed');
   assert.equal(reasons({ state: 'MERGED' }), 'merged');
-  assert.equal(reasons({ latestReviews: [{ author: 'alice', state: 'APPROVED' }] }), 'already approved');
+  assert.equal(reasons({ reviewDecision: 'APPROVED' }), 'already approved');
   assert.equal(reasons({ conflicting: true }), 'merge conflicts');
   assert.equal(reasons({ checks: [{ bucket: 'pass' }, { bucket: 'fail' }] }), 'required checks failing');
-  assert.equal(reasons({ checks: [{ bucket: 'pending' }] }), 'CI pending');
+  assert.equal(reasons({ threads: [{ resolved: false, lastAuthor: 'robot', bot: true }] }), 'unresolved bot review thread');
 });
 
 test('a skipped PR is left out of the top-level post', () => {
@@ -291,8 +292,8 @@ test('channels: each repo posts to its own channel, the rest to the default', ()
 });
 
 test('channels: a plain array is the default channel history; other channels start empty', () => {
-  const h = pinged(1);
-  assert.match(plan([pr(1)], h, split).actions[0].reason, /nothing changed/);
+  const h = pinged(1, [], recent);
+  assert.match(plan([pr(1)], h, split).actions[0].reason, /waiting for a reaction/);
   assert.equal(plan([apiPr(2)], [{ ...h[0], text: `${apiLink(2)}: Title 2` }], split).actions[0].kind, 'send');
 });
 

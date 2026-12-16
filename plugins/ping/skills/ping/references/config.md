@@ -12,6 +12,8 @@ A JSON file outside the repo. The script reads its path from `--config`, then `P
 - `ticketBaseUrl`: a link prefix for the key. Optional. Without it the key is plain text.
 - `timezone`: an IANA zone. It decides what "today" means for the one-ask-per-day rule and for working hours. Defaults to UTC.
 - `hours`: `start`, `end` and `weekdays`. Outside them every send becomes a `hold`. Optional.
+- `botAuthors`: code-host app names whose pull requests join the run, as `app/dependabot`. Defaults to `app/dependabot` and `app/renovate`. Their pull requests get the same grouping and format as the user's own.
+- `readySince`: an ISO date. A pull request that went ready before it and was never asked is listed as `needs-owner` and not posted. Set it to the day posting is turned on, so the first run does not post the whole backlog. Without it nothing is held back this way.
 - `planFile`: where the script writes the plan. Defaults to `ping-plan.json` beside the config.
 
 ## Layouts

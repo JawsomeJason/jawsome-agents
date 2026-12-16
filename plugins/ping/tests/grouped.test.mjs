@@ -241,11 +241,9 @@ test("a pull request already pinged is not skipped as no-ask or asked again", ()
   const done = pr(401, "Tidy the stories", {
     reviewRequests: [],
     latestReviews: [cursor()],
+    reviewDecision: "APPROVED",
   });
-  assert.match(
-    run([done], asked).actions[0].reason,
-    /Cursor approved|nothing changed/,
-  );
+  assert.match(run([done], asked).actions[0].reason, /already approved/);
   assert.equal(sends(run([done], asked)).length, 0);
 });
 
