@@ -299,7 +299,7 @@ const worktreeList = () => orca(['worktree', 'list', '--environment', 'local'], 
 function serversIn(paths, fix) {
   if (!paths.length) return [];
   try {
-    return checkServers(runningIn(paths), fix);
+    return checkServers(runningIn(paths, loadConfig()), fix);
   } catch {
     return [];
   }
@@ -317,7 +317,7 @@ function cmdRelease(argv, asJson) {
   const who = argv.includes('--mine') ? detectRole() : null;
   const paths = [...argv.filter((a) => !a.startsWith('--')), ...(who ? ownedPaths(who, worktreeList()) : [])];
   if (!paths.length) return fail("Name a worktree path (release <path>), or pass --mine for this session's own worktree and its helpers' worktrees. A coordinator names the path of the worktree it is about to remove.", asJson);
-  const out = releaseWorktrees(paths);
+  const out = releaseWorktrees(paths, loadConfig());
   const lines = [...out.stopped.map(stoppedLine), ...out.freed.map((f) => `freed lease port=${f.port} path=${f.path}`)];
   report({ paths, ...out }, asJson, lines.length ? lines.join('\n') : 'nothing running and no lease held');
 }

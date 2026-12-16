@@ -351,6 +351,18 @@ test('the command doctor sends to another environment finds the script by its ve
   assert.match(r.stdout, /^sweep done: 0 orphans, 0 stopped/m, r.stderr);
 });
 
+test('release spares a listener in the worktree outside ports.watch', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const mine = worktreeDir(s, 'mine');
+  const agentSocket = await serve(mine, 47250);
+  try {
+    assert.deepEqual(JSON.parse(run(s, ['release', mine, '--json']).out).stopped, []);
+    assert.ok(alive(agentSocket));
+  } finally {
+    process.kill(agentSocket);
+  }
+});
+
 test('release spares the process that called it, even several levels up', lsofTest, async () => {
   const s = scratch({ table: { ...TABLE, ...PORTS } });
   const mine = worktreeDir(s, 'mine');
