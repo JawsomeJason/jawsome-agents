@@ -7,7 +7,6 @@ Agent skills that run in any harness that reads the [Agent Skills spec](https://
 | Plugin | What it does |
 | --- | --- |
 | `standards` | Mines a repo's review history into coding standards that agents follow while they write code there, each with its reason and the review comments behind it, and prunes the rules that don't change what agents write. |
-| `playbook` | Applies team and personal playbook files over pstack's poteto-mode playbooks, and installs named packs of them into any repo as committed, hash-checked copies. See its [README](plugins/playbook/README.md). |
 | `claudecode-smart-usage` | Claude Code only. Picks the reasoning effort for each prompt you send, and makes every subagent spawn name its model and effort. See its [README](plugins/claudecode-smart-usage/README.md). |
 | `pocket-deck-kit` | Rules paraphrase, engine design, original glyphs and fonts, sound design and project playbook for building a private, non-monetized pocket trading-card game that plays like the original mobile card game on phone, tablet and desktop. `pocket-card-rules` is the rules paraphrase and engine design, `pocket-deck-glyphs` the original Energy and rarity glyphs and the fonts, `pocket-deck-sound` the audio catalogue and Web Audio architecture, `pocket-deck-playbook` the stack, milestones and definition of done. See its [README](plugins/pocket-deck-kit/README.md). |
 | `reference-craft` | Skills for building against a reference UI. `reference-measure` turns screenshots and screen recordings into tagged, reproducible numbers (token colours with ΔE, layout in points, motion durations and easing or spring fits, audio onsets, loudness and ducking) while looking at few pixels. See its [README](plugins/reference-craft/README.md). |
@@ -42,7 +41,6 @@ The `review` pass showed no lift over a plain review in our tests on two repos, 
 /plugin marketplace add JawsomeJason/jawsome-agents
 /plugin install standards@jawsome-agents
 /plugin install claudecode-smart-usage@jawsome-agents
-/plugin install playbook@jawsome-agents
 /plugin install pocket-deck-kit@jawsome-agents
 /plugin install reference-craft@jawsome-agents
 /plugin install youtube@jawsome-agents
@@ -54,8 +52,6 @@ The `review` pass showed no lift over a plain review in our tests on two repos, 
 
 ```sh
 npx skills add JawsomeJason/jawsome-agents --skill standards
-npx skills add JawsomeJason/jawsome-agents --skill enforce --skill harden
-npx skills add JawsomeJason/jawsome-agents --skill playbook --skill setup --skill learn
 npx skills add JawsomeJason/jawsome-agents --skill pocket-card-rules --skill pocket-deck-glyphs --skill pocket-deck-playbook --skill pocket-deck-sound
 npx skills add JawsomeJason/jawsome-agents --skill reference-measure
 npx skills add JawsomeJason/jawsome-agents --skill youtube-transcript
@@ -64,30 +60,7 @@ npx skills add JawsomeJason/jawsome-agents --skill orca-unwind
 npx skills add JawsomeJason/jawsome-agents --skill spec --skill skill-audit --skill wiki
 ```
 
-The [skills CLI](https://skills.sh) asks which harnesses to install into, then links the skill into each one's skills folder. `standards`, `enforce`, `harden`, `playbook`, `setup`, `learn`, `pocket-card-rules`, `pocket-deck-glyphs`, `pocket-deck-playbook`, `pocket-deck-sound`, `reference-measure`, `youtube-transcript`, `ping`, `orca-unwind`, `spec`, `skill-audit` and `wiki` are the portable skills here, so they are the ones the CLI lists. `enforce` and `harden` hand work to each other, so install both.
-
-### A repo that commits its skills with rulesync
-
-Add this to `sources` in `rulesync.jsonc`, then run `rulesync install`:
-
-```jsonc
-{
-  "source": "JawsomeJason/jawsome-agents:plugins/playbook/skills",
-  "skills": ["playbook"],
-}
-```
-
-Keep the repo path in `source`, after a colon. rulesync locks by `source`, so a second entry that differs only in a separate `path` key is skipped without an error. A skill install is complete: `playbook doctor` passes it with no plugin, and agents run its script by path.
-
-## Packs
-
-`packs/<name>/` holds playbooks that any repo can install with the `playbook` command, as committed copies pinned in a lock:
-
-```sh
-playbook install jawsome --from JawsomeJason/jawsome-agents
-```
-
-`jawsome` holds two standalone playbooks with no tie to any team: `auditing-agent-rules` and `testing-in-the-browser`.
+The [skills CLI](https://skills.sh) asks which harnesses to install into, then links the skill into each one's skills folder. `standards`, `pocket-card-rules`, `pocket-deck-glyphs`, `pocket-deck-playbook`, `pocket-deck-sound`, `reference-measure`, `youtube-transcript`, `ping`, `orca-unwind`, `spec`, `skill-audit` and `wiki` are the portable skills here, so they are the ones the CLI lists.
 
 ## Develop
 
@@ -97,7 +70,6 @@ npm run format                                     # reflow every Markdown file
 node scripts/lint.mjs                              # lint the repo's skills and docs
 node --test 'scripts/*.test.mjs'                   # tests for the lint and test-harnesses.mjs
 node --test 'plugins/standards/tests/*.test.mjs'   # tests for the standards scripts
-node --test 'plugins/playbook/tests/*.test.mjs'   # tests for playbook
 node --test 'plugins/reference-craft/tests/*.test.mjs'  # tests for the reference-craft scripts
 node --test 'plugins/ping/tests/*.test.mjs'  # tests for ping
 node --test 'plugins/orca/tests/*.test.mjs'  # tests for orca-unwind

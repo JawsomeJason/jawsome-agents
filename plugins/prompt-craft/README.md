@@ -5,7 +5,7 @@ Skills for prompting the environment instead of the model: the goal and checks g
 | Skill | What it holds |
 | --- | --- |
 | `spec` | An interview for the goal behind a task, a small spec with checkpoints and user-confirmed decisions, evaluation criteria written before the work, and a verification plan with outside evidence and an optional second-model critique. The file shape is in `references/schemas/spec.schema.md`. It hands ambition to `ambition` or `sharpen`, adversarial review to `interrogate` and code shape to `architect`. |
-| `skill-audit` | An audit of one skill or a plugin's skills: description triggers, instructions against scripts, one job per skill, invocation flags and a lessons loop. `scripts/audit.mjs` runs the checks a machine can make. It hands rules-to-checks to `enforce`, whole-skill code splitting to `harden` and session lessons to `learn`. |
+| `skill-audit` | An audit of one skill or a plugin's skills: description triggers, instructions against scripts, one job per skill, invocation flags and a lessons loop. `scripts/audit.mjs` runs the checks a machine can make. |
 | `wiki` | A knowledge base in a folder of markdown notes: ingest a source into a raw folder the agent never edits, ask questions answered from the wiki and filed back, and lint for broken links, orphans, stale pages and gaps. `scripts/wiki.mjs` runs lint and rebuilds the index. |
 
 ## Requirements

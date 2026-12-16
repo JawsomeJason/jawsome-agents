@@ -20,7 +20,6 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: node scripts/lint.mjs
-      - run: node plugins/playbook/skills/playbook/scripts/playbook.mjs check --packs .
       - run: node --test 'scripts/*.test.mjs'
       - run: node --test 'plugins/standards/tests/*.test.mjs'
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
@@ -34,7 +33,3 @@ jobs:
       - run: node --test 'plugins/orca/tests/*.test.mjs'
       - run: node --test 'plugins/claudecode-styles/tests/*.test.mjs'
       - run: node --test 'plugins/youtube/tests/*.test.mjs'
-      - run: git clone --depth 1 https://github.com/michael-denyer/pstack-claude "$RUNNER_TEMP/pstack-claude"
-      - run: node --test 'plugins/playbook/tests/*.test.mjs'
-        env:
-          PSTACK_CLAUDE_README: ${{ runner.temp }}/pstack-claude/README.md
