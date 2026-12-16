@@ -21,7 +21,7 @@ A layout splits a channel's asks by who must approve, so each reviewer group get
 `layouts.<channel id>.groups` is an ordered list:
 
 - `team`: `org/slug` as CODEOWNERS spells it. Required.
-- `mention`: a closing line for the post, where `{who}` becomes the people to ask, joined with "or". Optional. Without it the post has no closing line. The people are the team's members minus the pull request's author, each mapped through `reviewers`. A member with no entry is left out. A group whose line would name nobody skips its pull requests.
+- `mention`: a closing line for the post, where `{who}` becomes the people to ask, joined with "or". Optional. Without it the post has no closing line. The people are the team's members minus the pull request's author, each mapped through `reviewers`. A member with no entry is left out. A group whose line would name nobody skips its pull requests. Pull requests by different authors get separate posts, so nobody is asked to review their own.
 - `ask`: code host logins to ask instead of the team's members, for a post that names specific people. Optional.
 
-Reading team members needs a `gh` login that can read the org's teams. Threads, double-ping and readiness rules apply to each group as they do elsewhere, and a mention line replaces the SME follow-up.
+Reading team members needs a `gh` login that can read the org's teams. The code owner requirement comes from the default branch's rulesets, not from classic branch protection. A layout channel never posts the SME follow-up. Threads, double-ping and readiness rules apply to each group as they do elsewhere. A pull request with no file list or owner data is skipped, never guessed into a group.

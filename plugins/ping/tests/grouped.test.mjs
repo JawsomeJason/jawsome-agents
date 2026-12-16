@@ -248,15 +248,20 @@ test("grouped channel: without a code owner requirement every pull request needs
   );
 });
 
-test("grouped channel: missing file list or owner data throws instead of guessing a group", () => {
-  assert.throws(
-    () => run([{ ...smeAsk[0], files: undefined }]),
-    /cannot be grouped/,
-  );
-  assert.throws(
-    () => buildPlan({ prs: [smeAsk[0]], history: [], config, now: NOW }),
-    /cannot be grouped/,
-  );
+test("grouped channel: missing file list or owner data skips that pull request instead of guessing a group", () => {
+  const [a, b] = run([{ ...smeAsk[0], files: undefined }, coreAsk[0]]).actions;
+  assert.deepEqual([a.kind, a.pr, a.reason], ["skip", "example-org/web#1435", "no file list or code owner data, so it cannot be grouped"]);
+  assert.equal(b.kind, "send");
+  const bare = buildPlan({ prs: [smeAsk[0]], history: [], config, now: NOW }).actions;
+  assert.match(bare[0].reason, /cannot be grouped/);
+});
+
+test("grouped channel: one post per author in a group that asks people, so nobody is asked to review their own pull request", () => {
+  const theirs = { ...smeAsk[1], author: "sme-a" };
+  const sends = run([smeAsk[0], theirs]).actions;
+  assert.equal(sends.length, 2);
+  assert.match(sends[0].args.message, /\n<@U1> or <@U2>, these need/);
+  assert.match(sends[1].args.message, /\n<@U1>, these need/);
 });
 
 test("grouped channel: never pings twice, and a follow-up stays in the thread of its stack", () => {
@@ -317,6 +322,18 @@ test("CODEOWNERS: the last matching line wins, a line with no owner clears, patt
   assert.deepEqual(own("packages/lint-config/rules/a.js"), [
     "example-org/core-sme",
   ]);
+});
+
+test("CODEOWNERS: a pattern ending in a wildcard covers one folder level, a folder name covers everything under it", () => {
+  const rules = parseCodeowners("/docs/* @o/one\n/src @o/two\n");
+  assert.deepEqual(ownersOf(rules, "docs/a.txt"), ["o/one"]);
+  assert.deepEqual(ownersOf(rules, "docs/deep/a.txt"), []);
+  assert.deepEqual(ownersOf(rules, "src/deep/a.txt"), ["o/two"]);
+});
+
+test("CODEOWNERS: team names match whatever their case", () => {
+  const rules = parseCodeowners("* @Example-Org/Core-SME\n");
+  assert.deepEqual(ownersOf(rules, "a.txt"), ["example-org/core-sme"]);
 });
 
 test("CODEOWNERS: wildcards and a comment after the owners", () => {

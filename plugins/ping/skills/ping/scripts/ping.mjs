@@ -87,7 +87,8 @@ const globRe = (pat) => {
     .replace(/\0/g, '(?:.*/)?')
     .replace(/\x01/g, '/.*')
     .replace(/\x02/g, '.*');
-  return new RegExp(`^${anchored ? '' : '(?:.*/)?'}${re}${dirOnly ? '/.*' : '(?:/.*)?'}$`);
+  const wildLast = /[*?]/.test(body.split('/').pop());
+  return new RegExp(`^${anchored ? '' : '(?:.*/)?'}${re}${dirOnly ? '/.*' : wildLast ? '' : '(?:/.*)?'}$`);
 };
 
 export function parseCodeowners(text) {
@@ -97,7 +98,7 @@ export function parseCodeowners(text) {
     .filter(Boolean)
     .map((l) => {
       const [pat, ...owners] = l.split(/\s+/);
-      return { re: globRe(pat), owners: owners.map((o) => o.replace(/^@/, '')) };
+      return { re: globRe(pat), owners: owners.map((o) => o.replace(/^@/, '').toLowerCase()) };
     });
 }
 
@@ -111,9 +112,9 @@ export function requiredTeams(pr, repoCtx) {
 
 export function groupOf(pr, layout, owners) {
   const repoCtx = owners.repos?.[pr.repo];
-  if (!repoCtx || !pr.files) throw new Error(`${ref(pr)}: no file list or code owner data, so it cannot be grouped`);
+  if (!repoCtx || !pr.files) throw new Error('no file list or code owner data, so it cannot be grouped');
   const need = requiredTeams(pr, repoCtx);
-  const i = layout.groups.findIndex((g) => need.has(g.team));
+  const i = layout.groups.findIndex((g) => need.has(g.team.toLowerCase()));
   return i < 0 ? layout.groups.length - 1 : i;
 }
 
@@ -287,12 +288,20 @@ function planChannel({ prs, history, config, owners, channel, add }) {
     if (parentOut) add({ kind: 'skip', pr: ref(pr), reason: `parent #${pr.parent} not pinged` });
     else if (d.skip) add({ kind: 'skip', pr: ref(pr), reason: d.skip });
     else if (d.post) {
-      const gi = layout ? groupOf(pr, layout, owners) : -1;
+      let gi = -1;
+      if (layout) {
+        try {
+          gi = groupOf(pr, layout, owners);
+        } catch (e) {
+          add({ kind: 'skip', pr: ref(pr), reason: e.message });
+          continue;
+        }
+      }
       const g = layout?.groups[gi];
       if (g?.mention && !askIds(g, pr, config, owners).length) add({ kind: 'skip', pr: ref(pr), reason: `nobody in ${g.team} to ask` });
       else {
         const ts = relatedThread(pr, prs, history, config);
-        const key = `${ts ?? ''}|${gi}`;
+        const key = `${ts ?? ''}|${gi}|${g?.mention ? pr.author : ''}`;
         fresh.set(key, { thread: ts, gi, group: g, prs: [...(fresh.get(key)?.prs ?? []), pr] });
       }
     }
@@ -457,7 +466,8 @@ function main(argv) {
   const config = JSON.parse(readFileSync(configPath, 'utf8'));
   for (const k of ['channel', 'user', 'repos']) if (!config[k]) throw new Error(`config is missing "${k}"`);
   for (const [ch, l] of Object.entries(config.layouts ?? {})) {
-    if (!Array.isArray(l.groups) || !l.groups.length || !l.groups.every((g) => /^[^/]+\/[^/]+$/.test(g.team))) throw new Error(`layouts.${ch} needs "groups", each with a "team" as org/slug`);
+    const ok = (g) => /^[^/]+\/[^/]+$/.test(g.team) && (g.mention === undefined || (typeof g.mention === 'string' && g.mention.includes('{who}'))) && (g.ask === undefined || Array.isArray(g.ask));
+    if (!Array.isArray(l.groups) || !l.groups.length || !l.groups.every(ok)) throw new Error(`layouts.${ch} needs "groups", each with a "team" as org/slug, a "mention" containing {who} if set, and an "ask" list if set`);
   }
   const history = opt.history ? JSON.parse(readFileSync(opt.history, 'utf8')) : (() => { throw new Error('--history is required'); })();
   let prs;
