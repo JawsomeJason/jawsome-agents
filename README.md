@@ -7,7 +7,6 @@ Agent skills that run in any harness that reads the [Agent Skills spec](https://
 | Plugin | What it does |
 | --- | --- |
 | `standards` | Mines a repo's review history into coding standards that agents follow while they write code there, each with its reason and the review comments behind it, and prunes the rules that don't change what agents write. |
-| `guard` | `enforce` turns one convention into the cheapest check the toolchain runs (a type, a lint rule, a hook, a test) and proves it fires. `harden` sorts every step of a skill into code, a judgment-model question or the agent, then rebuilds it on the split you approve. |
 | `playbook` | Applies team and personal playbook files over pstack's poteto-mode playbooks, and installs named packs of them into any repo as committed, hash-checked copies. See its [README](plugins/playbook/README.md). |
 | `claudecode-smart-usage` | Claude Code only. Picks the reasoning effort for each prompt you send, and makes every subagent spawn name its model and effort. See its [README](plugins/claudecode-smart-usage/README.md). |
 | `pocket-deck-kit` | Rules paraphrase, engine design, original glyphs and fonts, sound design and project playbook for building a private, non-monetized pocket trading-card game that plays like the original mobile card game on phone, tablet and desktop. `pocket-card-rules` is the rules paraphrase and engine design, `pocket-deck-glyphs` the original Energy and rarity glyphs and the fonts, `pocket-deck-sound` the audio catalogue and Web Audio architecture, `pocket-deck-playbook` the stack, milestones and definition of done. See its [README](plugins/pocket-deck-kit/README.md). |
@@ -42,7 +41,6 @@ The `review` pass showed no lift over a plain review in our tests on two repos, 
 ```text
 /plugin marketplace add JawsomeJason/jawsome-agents
 /plugin install standards@jawsome-agents
-/plugin install guard@jawsome-agents
 /plugin install claudecode-smart-usage@jawsome-agents
 /plugin install playbook@jawsome-agents
 /plugin install pocket-deck-kit@jawsome-agents

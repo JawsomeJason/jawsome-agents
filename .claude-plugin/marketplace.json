@@ -14,13 +14,6 @@
       "skills": ["./skills/standards"]
     },
     {
-      "name": "guard",
-      "description": "Turns conventions into checks the toolchain runs, and moves the steps a skill does by hand into scripts and narrow judgment-model questions.",
-      "version": "0.3.0",
-      "source": "./plugins/guard",
-      "skills": ["./skills/enforce", "./skills/harden"]
-    },
-    {
       "name": "playbook",
       "description": "Extends pstack's poteto-mode playbooks with team and personal playbook files, ordered by their extends chains, delivers shared packs of them to any repo, and validates them against each pstack release.",
       "version": "0.15.2",
@@ -75,14 +68,14 @@
     {
       "name": "choosing-a-model",
       "description": "Picks a model tier and reasoning effort by capability, speed and cost, starts efficiency-first or capability-first, and settles the pick with an eval.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": "./plugins/choosing-a-model",
       "skills": ["./skills/choosing-a-model"]
     },
     {
       "name": "ping",
       "description": "Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice; a script decides every message and the agent sends it verbatim.",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "source": "./plugins/ping",
       "skills": ["./skills/ping"]
     },

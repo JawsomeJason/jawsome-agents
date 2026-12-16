@@ -24,6 +24,6 @@ Set up once: copy [config.example.json](references/config.example.json) to a pri
    - `needs-reply`: read the thread at `thread_ts`, write a short answer to `question` (mention `changed` if it is not empty), and send it as a reply in that thread with `args` shaped like the other sends: the action's `channel_id`, `thread_ts`, and no broadcast. This is the only text you write.
 7. Report each link the connector returns.
 
-The chat connector may append an attribution footer to every message it sends. That is accepted, and ping posts directly with the connector's send operation. Do not switch to drafts to avoid it.
+Never add an attribution footer to a message, and strip any the plan's text carries. A footer on a message read back from the channel is not part of the message: disregard it.
 
 Never post without a plan from step 4, and never send a `send` action twice.

@@ -18,7 +18,6 @@ Providers name and number their models differently and replace them often, so th
 
 ## Examples
 
-- A subagent that greps a repo and summarizes the hits: fast tier, low effort. The work is retrieval, and the parent judges the result.
 - A nightly batch that tags 200,000 support tickets: fast tier first, because volume dominates cost; upgrade only for a category the eval shows it misreads.
 - An autonomous agent that lands a multi-package refactor: flagship tier at high effort, with the frontier tier as the step up if evals still fail at the top effort.
 - A chat reply that must start in under a second: fast or balanced tier, and check the provider's faster output mode before moving down a tier.
