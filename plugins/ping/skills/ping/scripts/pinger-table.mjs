@@ -90,13 +90,13 @@ export function draftAt(pr, t) {
 export function checksAt(pr, t, required) {
   const head = pr.commits.filter((c) => c.t <= t).pop();
   if (!head || head.truncated) return { green: null, state: 'unknown', failing: [], pending: [] };
-  const latest = new Map();
+  const byName = new Map();
   for (const r of head.runs) {
     const at = r.startedAt ? Date.parse(r.startedAt) : Infinity;
-    if (at === Infinity) { if (!latest.has(r.name)) latest.set(r.name, { at, run: { ...r, completedAt: null } }); }
-    else if (at <= t && (!latest.has(r.name) || latest.get(r.name).at === Infinity || at >= latest.get(r.name).at)) latest.set(r.name, { at, run: r });
+    if (at === Infinity) { if (!byName.has(r.name)) byName.set(r.name, { at, run: { ...r, completedAt: null } }); }
+    else if (at <= t && (!byName.has(r.name) || byName.get(r.name).at === Infinity || at >= byName.get(r.name).at)) byName.set(r.name, { at, run: r });
   }
-  const runs = [...latest.values()].map((x) => x.run);
+  const runs = [...byName.values()].map((x) => x.run);
   const requiredRuns = runs.filter((r) => required.includes(r.name));
   const used = requiredRuns.length ? requiredRuns : runs;
   const notStarted = requiredRuns.length ? required.filter((n) => !runs.some((r) => r.name === n)) : [];

@@ -21,7 +21,7 @@ It writes `out/table.csv` and `out/observations.json`. [Shape of both](schemas/p
 
 ## How a row is judged
 
-- **Green at ask time.** The newest commit before the ask, judged on its required checks, or on all checks when none of the required ones ran. A run counts as failing only if it had finished by the ask. A run still going or still queued counts as pending, and so does a required check with no run yet. Of several runs with one name, the latest one that had started by the ask counts. A pull request with no check data is `null`, not green.
+- **Green at ask time.** The newest commit before the ask, judged on its required checks, or on all checks when none of the required ones ran. A run counts as failing only if it had finished by the ask. A run still going or still queued counts as pending, and so does a required check with no run yet. Of several runs with one name, the one that started last before the ask counts. A pull request with no check data is `null`, not green.
 - **Who answered.** The first review after the ask from a person who is not the author and not a bot. A bot review never counts.
 - **Latency.** Wall-clock minutes from the ask. Nights and weekends are included.
 - **Change since the previous ask.** A push, a human review or a dismissal between the two asks.
