@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect } from 'node:net';
@@ -349,6 +349,23 @@ test('the command doctor sends to another environment finds the script by its ve
   const s = scratch({ table: { ...TABLE, ...PORTS } });
   const r = spawnSync('sh', ['-c', remoteSweepCommand(false)], { encoding: 'utf8', env: envOf(s) });
   assert.match(r.stdout, /^sweep done: 0 orphans, 0 stopped/m, r.stderr);
+});
+
+test('release spares the process that called it, even several levels up', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const mine = worktreeDir(s, 'mine');
+  const port = Number(run(s, ['port', mine]).out);
+  const outFile = join(s.dir, 'release.json');
+  const agent = `require('http').createServer().listen(${port}, () => { require('fs').writeFileSync(${JSON.stringify(outFile)}, require('child_process').execSync('sh -c "node ${SCRIPT} release ${mine} --json; true"', { env: ${JSON.stringify(envOf(s))} })); })`;
+  const r = spawnSync('sh', ['-c', `node -e ${JSON.stringify(agent)} >/dev/null 2>&1 & echo $!`], { cwd: mine, encoding: 'utf8' });
+  const pid = Number(r.stdout);
+  try {
+    for (let i = 0; i < 100 && !existsSync(outFile); i++) await wait(50);
+    assert.deepEqual(JSON.parse(readFileSync(outFile, 'utf8')).stopped, []);
+    assert.ok(alive(pid));
+  } finally {
+    process.kill(pid);
+  }
 });
 
 test('release stops the servers of the worktree it names and not those of a worktree nested inside it', lsofTest, async () => {

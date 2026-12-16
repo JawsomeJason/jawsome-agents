@@ -147,8 +147,23 @@ export function leasePort(path, config) {
   });
 }
 
+function ancestors() {
+  const chain = new Set([process.pid]);
+  for (let pid = process.ppid; pid > 1 && !chain.has(pid); ) {
+    chain.add(pid);
+    pid = Number(spawnSync('ps', ['-p', String(pid), '-o', 'ppid='], { encoding: 'utf8' }).stdout.trim()) || 0;
+  }
+  return chain;
+}
+
+// The agent that runs this listens on sockets of its own inside the worktree; stopping it kills the caller.
+function notMine(rows) {
+  const chain = ancestors();
+  return rows.filter((r) => !chain.has(r.pid));
+}
+
 function stop(rows) {
-  const pids = [...new Set(rows.map((r) => r.pid))].filter((pid) => pid !== process.pid && pid !== process.ppid);
+  const pids = [...new Set(notMine(rows).map((r) => r.pid))];
   const alive = (pid) => {
     try {
       process.kill(pid, 0);
@@ -206,5 +221,5 @@ export function sweepOrphans(config, fix) {
 
 export function runningIn(paths) {
   const roots = rootsOf(paths);
-  return listeners().filter((l) => l.pid !== process.pid && l.cwd && roots.some((r) => belongsTo(l.cwd, r)));
+  return notMine(listeners()).filter((l) => l.cwd && roots.some((r) => belongsTo(l.cwd, r)));
 }
