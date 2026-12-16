@@ -7,7 +7,7 @@ import { connect } from 'node:net';
 import { test } from 'node:test';
 import { audit } from '../skills/orca-mode/scripts/audit.mjs';
 import { nestPlan, remoteSweepCommand, sameProject } from '../skills/orca-mode/scripts/orca-mode.mjs';
-import { findCalls } from '../skills/orca-mode/scripts/rules.mjs';
+import { checkStart, findCalls } from '../skills/orca-mode/scripts/rules.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
 const SCRIPT = join(here, '../skills/orca-mode/scripts/orca-mode.mjs');
@@ -382,4 +382,13 @@ test('a worker that shares a worktree it did not create is not refused for, and 
   } finally {
     process.kill(pid);
   }
+});
+
+test('the brief check requires the base branch, pre-PR review and required-skill subagent lines', () => {
+  const lines = ['base branch', 'pre-PR review', 'a required skill spawns'];
+  const config = { ...TABLE, briefMustInclude: lines };
+  const check = (spec) => checkStart({ '--model': 'model-medium', '--effort': 'high', '--environment': 'local', '--worktree': 'new-child' }, { role: 'coordinator', config, via: 'wrapper', spec });
+  const missing = check('Branch from the base branch release.').find((p) => p.rule === 'brief');
+  assert.ok(missing.message.includes('pre-PR review') && missing.message.includes('a required skill spawns') && !missing.message.includes('base branch,'));
+  assert.deepEqual(check(lines.join(' ')).filter((p) => p.rule === 'brief'), []);
 });

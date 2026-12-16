@@ -57,6 +57,14 @@ A dev server needs a port that no other worktree holds, and it must stop when it
 - `sweep [--fix]` lists listening node processes on `ports.watch` (default 6000 to 6199) whose worktree is gone, and `--fix` stops them. `doctor [--fix]` runs it on every environment.
 - Put this line in every brief: "Take a dev-server port from `node <orca-mode folder>/scripts/orca-mode.mjs port`, never a number you pick, and run `node <orca-mode folder>/scripts/orca-mode.mjs release --mine` before worker_done."
 
+## Brief lines
+
+A worker follows its brief over later mail, so every brief carries these three lines. [Why](references/rules.md#brief).
+
+- "Branch from and open the PR against the base branch `<branch>`." Fill in the branch the repo's pull requests target, read from the repo and never assumed: its agent rules first, then the base of its merged pull requests through the forge CLI, then its default branch.
+- "Before the PR, run the repo's own pre-PR review skill if it has one, else a code review." Name no skill, because a skill one repo has is missing in the next.
+- "The helper ban does not cover a subagent a required skill spawns itself. Helper workers stay Orca workers." A skill that names its own subagent, such as a comment review, stops without it.
+
 ## Rules the scripts enforce
 
 Each refusal names its rule and the fix. [Why each exists](references/rules.md).
