@@ -1,6 +1,6 @@
 ---
 name: orca-mode
-description: The front door for every session that runs inside an Orca workspace. It finds the session's role (coordinator, sub-orchestrator or worker), routes each kind of Orca task to the right skill, and starts, places and nests workers through scripts that enforce the orchestration rules instead of leaving them to memory. Use when a session opens in an Orca workspace, and whenever asked to start a worker, offload or hand off work, orchestrate, fan out, spawn helpers, run something on a remote Orca environment, check headroom, nest workers under their parent, or finish a worker that started helpers. Reach for it even when the ask names one worker or one command, since a single wrong start leaves an unplaced, un-nested or wrongly modelled worker behind. Not for a review or other task the session does itself without another agent, and not for clicking through the Orca app's own windows.
+description: The front door for every session that runs inside an Orca workspace. It finds the session's role (coordinator, sub-orchestrator or worker), routes each kind of Orca task to the right skill, and starts, places and nests workers through scripts that enforce the orchestration rules instead of leaving them to memory. Use when a session opens in an Orca workspace, and whenever asked to start a worker, offload or hand off work, orchestrate, fan out, spawn helpers, run something on a remote Orca environment, check headroom, nest workers under their parent, finish a worker that started helpers, or pick a port for a dev server. Reach for it even when the ask names one worker or one command, since a single wrong start leaves an unplaced, un-nested or wrongly modelled worker behind. Not for a review or other task the session does itself without another agent, and not for clicking through the Orca app's own windows.
 compatibility: Requires Orca and its CLI and Node.js 20 or later. A headroom command that prints "ok" when a machine can take another session is needed for primary starts. Without one, the wrapper refuses them unless the user overrides.
 ---
 
@@ -21,6 +21,7 @@ Orchestration rules kept in memory break. In one long run, 62 of 68 coordinator 
 | Work that goes to another agent and reports back | `orchestration`, started through `orca-mode.mjs start` |
 | Worktrees, terminals, environments, Orca's own browser | `orca-cli`, before raw `git worktree` or an ad hoc shell |
 | A service that answers on one environment only | `orca-mode.mjs doctor`, then the coordinator does the read |
+| A dev server that needs a port, or one that must stop | `orca-mode.mjs port`, `release` and `sweep`, as [Dev-server ports](#dev-server-ports) shows |
 | Winding a run down | `orca:orca-unwind` |
 
 ## Coordinator
@@ -29,7 +30,7 @@ Orchestration rules kept in memory break. In one long run, 62 of 68 coordinator 
 - Leave `--environment` and `--on` off. The wrapper adds them. A `--environment local` it receives is not a placement decision, because the orchestration guide puts it on every start. Treat a user's "run it here" as `--here`. Placement never overrides it. Headroom still gates it, and only `--override-headroom "<the user's words>"` passes a failing reading, recorded in the start line. [Why](references/rules.md#here).
 - Rebuild each brief from the current rules right before its start, because a worker follows its brief over later mail. The wrapper checks only that the required lines are present.
 - Do environment-locked reads yourself. `doctor` shows which environment passes each probe, and you send the answer to the worker that asked.
-- Release as workers finish: `orchestration worker-release --dispatch <id> --environment local`, then `worktree rm` through Orca once the branch is pushed and the worktree is clean.
+- Release as workers finish: `orchestration worker-release --dispatch <id> --environment local`, then `node scripts/orca-mode.mjs release <worktree path>`, then `worktree rm` through Orca once the branch is pushed and the worktree is clean. The hook refuses the `worktree rm` while a server still listens there. [Why](references/rules.md#servers).
 - Run `node scripts/orca-mode.mjs nest --apply` after a batch of starts. It sets the parent of any worker or helper Orca left un-nested. [Why](references/rules.md#nest).
 
 ## Sub-orchestrator
@@ -39,12 +40,22 @@ A worker that starts its own helpers.
 - Start helpers on your own environment with `orca-mode.mjs start`, or a raw `worker-start --environment local --worktree new-child`. Helpers need no headroom check, because the coordinator alone gates primary workers.
 - Never pass `--on`. Write the brief to a file and ask your coordinator to start it on the other environment. The hook refuses `--on` from a worker and says this. [Why](references/rules.md#remote).
 - Send environment-locked reads up to the coordinator.
-- Before `worker_done`, release every helper with `orchestration worker-release --dispatch <id> --environment local`, and list your helper tree in the body. `nest` prints the tree. The hook refuses `worker_done` while a helper is unreleased. [Why](references/rules.md#done).
+- Before `worker_done`, release every helper with `orchestration worker-release --dispatch <id> --environment local`, run `node scripts/orca-mode.mjs release --mine` to stop the servers in your worktree and your helpers' worktrees, and list your helper tree in the body. `nest` prints the tree. The hook refuses `worker_done` while a helper is unreleased or a server still runs. [Why](references/rules.md#done).
 
 ## Worker
 
 - Follow the brief, including its PR loop, and send questions up with `orchestration ask`.
+- Take the port for a dev server from `node scripts/orca-mode.mjs port`, never a number you pick. Before `worker_done`, run `node scripts/orca-mode.mjs release --mine`. [Why](references/rules.md#ports).
 - When `reply --id` fails with `terminal_not_found`, the asker's pane has closed. Send the answer with `orchestration send --to dispatch:<id>`, which reaches the asker's durable mailbox.
+
+## Dev-server ports
+
+A dev server needs a port that no other worktree holds, and it must stop when its worktree goes. Three verbs do this, per machine. [Why](references/rules.md#ports).
+
+- `port [<worktree path>]` leases a free port from the table's `ports.range` (default 6100 to 6199) to the worktree, defaulting to the one you are in. It prints the number. A rerun returns the same number. It never hands out a port that is listening or leased to another worktree.
+- `release <path>...` or `release --mine` stops every process that listens inside each worktree and frees its lease. `--mine` means this session's worktree and its helpers' worktrees. It skips a worktree that another session shares or that has no parent worktree in Orca, because that one belongs to the coordinator or a sibling.
+- `sweep [--fix]` lists listening node processes on `ports.watch` (default 6000 to 6199) whose worktree is gone, and `--fix` stops them. `doctor [--fix]` runs it on every environment.
+- Put this line in every brief: "Take a dev-server port from `node <orca-mode folder>/scripts/orca-mode.mjs port`, never a number you pick, and run `node <orca-mode folder>/scripts/orca-mode.mjs release --mine` before worker_done."
 
 ## Rules the scripts enforce
 
@@ -58,10 +69,11 @@ Each refusal names its rule and the fix. [Why each exists](references/rules.md).
 - `primary-wrapper`: a coordinator starts primaries through the wrapper.
 - `brief`: the brief carries every line the table's `briefMustInclude` lists.
 - `helpers-released`: no `worker_done` while a helper is unreleased.
+- `servers-running`: no `worker_done` while a server listens in your worktree or a helper's, and no `worktree rm` while one listens in the worktree.
 
 ## Model table
 
-The table lives outside this skill, in the JSON file `ORCA_MODE_CONFIG` names (default `~/.config/orca-mode/models.json`), because model IDs change faster than the rules. It maps each kind of task to a model and an effort, and also holds the brief lines, the headroom command and interval, and the probes. [Shape](references/schemas/rules.schema.json).
+The table lives outside this skill, in the JSON file `ORCA_MODE_CONFIG` names (default `~/.config/orca-mode/models.json`), because model IDs change faster than the rules. It maps each kind of task to a model and an effort, and also holds the brief lines, the headroom command and interval, the probes, and the port ranges. [Shape](references/schemas/rules.schema.json).
 
 ## Audit
 

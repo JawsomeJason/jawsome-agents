@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { connect } from 'node:net';
 import { test } from 'node:test';
 import { audit } from '../skills/orca-mode/scripts/audit.mjs';
-import { nestPlan, sameProject } from '../skills/orca-mode/scripts/orca-mode.mjs';
+import { nestPlan, remoteSweepCommand, sameProject } from '../skills/orca-mode/scripts/orca-mode.mjs';
 import { findCalls } from '../skills/orca-mode/scripts/rules.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
@@ -37,8 +38,10 @@ function scratch({ workers = [], worktrees = [WT('me')], hosts = [], setups = {}
   return { dir, state, config };
 }
 
+const envOf = (s) => ({ ...process.env, ORCA_MODE_ORCA: FAKE, FAKE_ORCA_STATE: s.state, ORCA_MODE_CONFIG: s.config, ORCA_MODE_PORTS: join(s.dir, 'ports.json') });
+
 function run(s, args, { input, handle } = {}) {
-  const env = { ...process.env, ORCA_MODE_ORCA: FAKE, FAKE_ORCA_STATE: s.state, ORCA_MODE_CONFIG: s.config };
+  const env = envOf(s);
   delete env.ORCA_TERMINAL_HANDLE;
   if (handle) env.ORCA_TERMINAL_HANDLE = handle;
   const r = spawnSync(process.execPath, [SCRIPT, ...args], { input, encoding: 'utf8', env });
@@ -192,4 +195,191 @@ test('a project matches across environments that name the same GitHub repo throu
   assert.ok(sameProject('github:org/repo', 'github:github.com-work/org/repo'));
   assert.ok(!sameProject('github:org/repo', 'github:org/other'));
   assert.ok(!sameProject('repo:abc', 'repo:def'));
+});
+
+const HAS_LSOF = !spawnSync('lsof', ['-v']).error;
+const PORTS = { ports: { range: [47100, 47199], watch: [47000, 47199] } };
+const lsofTest = { skip: HAS_LSOF ? false : 'lsof is not installed' };
+
+function runAsync(s, args) {
+  const env = envOf(s);
+  delete env.ORCA_TERMINAL_HANDLE;
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [SCRIPT, ...args], { env });
+    let out = '';
+    child.stdout.on('data', (d) => (out += d));
+    child.on('close', (code) => done({ code, out: out.trim() }));
+  });
+}
+
+function worktreeDir(s, name) {
+  const dir = join(s.dir, name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, '.git'), 'gitdir: elsewhere\n');
+  return realpathSync(dir);
+}
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+const listening = (port) =>
+  new Promise((ok) =>
+    connect(port, '127.0.0.1')
+      .on('connect', function () {
+        this.destroy();
+        ok(true);
+      })
+      .on('error', () => ok(false)),
+  );
+
+async function serve(cwd, port) {
+  const r = spawnSync('sh', ['-c', `node -e "require('http').createServer().listen(${port})" >/dev/null 2>&1 & echo $!`], { cwd, encoding: 'utf8' });
+  for (let i = 0; i < 100; i++) {
+    if (await listening(port)) return Number(r.stdout);
+    await wait(50);
+  }
+  throw new Error(`server on ${port} did not start`);
+}
+
+async function gone(pid) {
+  for (let i = 0; i < 100 && alive(pid); i++) await wait(50);
+  return !alive(pid);
+}
+
+test('two workers leasing at once get different ports, and a rerun gets its own port back', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const trees = Array.from({ length: 6 }, (_, i) => worktreeDir(s, `wt${i}`));
+  const got = await Promise.all(trees.map((t) => runAsync(s, ['port', t])));
+  const ports = got.map((g) => Number(g.out));
+  assert.ok(got.every((g) => g.code === 0), JSON.stringify(got));
+  assert.equal(new Set(ports).size, 6);
+  assert.ok(ports.every((p) => p >= 47100 && p <= 47199));
+  const again = await Promise.all(trees.map((t) => runAsync(s, ['port', t])));
+  assert.deepEqual(again.map((g) => Number(g.out)), ports);
+});
+
+test('a lease skips a port that is listening and a port leased to another worktree', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const [a, b] = [worktreeDir(s, 'a'), worktreeDir(s, 'b')];
+  const pid = await serve(s.dir, 47100);
+  try {
+    assert.equal(run(s, ['port', a]).out.trim(), '47101');
+    assert.equal(run(s, ['port', b]).out.trim(), '47102');
+  } finally {
+    process.kill(pid);
+  }
+});
+
+test('the default range is 6100 to 6199 when the table sets none', lsofTest, () => {
+  const s = scratch();
+  const port = Number(run(s, ['port', worktreeDir(s, 'a')]).out);
+  assert.ok(port >= 6100 && port <= 6199);
+});
+
+test('release stops a server started in the worktree, spares one elsewhere, and frees the lease', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const [mine, other] = [worktreeDir(s, 'mine'), worktreeDir(s, 'other')];
+  const myPort = Number(run(s, ['port', mine]).out);
+  const otherPort = Number(run(s, ['port', other]).out);
+  const mineServer = await serve(mine, myPort);
+  const otherServer = await serve(other, otherPort);
+  try {
+    const out = JSON.parse(run(s, ['release', mine, '--json']).out);
+    assert.deepEqual(out.stopped.map((r) => r.port), [myPort]);
+    assert.deepEqual(out.freed, [{ path: mine, port: myPort }]);
+    assert.ok(await gone(mineServer));
+    assert.ok(alive(otherServer));
+    const leases = JSON.parse(readFileSync(join(s.dir, 'ports.json'), 'utf8'));
+    assert.deepEqual(Object.keys(leases), [other]);
+  } finally {
+    process.kill(otherServer);
+  }
+});
+
+test('the hook refuses worktree rm and worker_done while a server runs there, and names the release command', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const tree = worktreeDir(s, 'wt');
+  const me = workerRow('me', 'task_me', null, `repo::${tree}`, { agentTerminalHandle: ME });
+  const worktrees = [WT('coord'), { id: `repo::${tree}`, path: tree, projectId: 'github:org/repo', parentWorktreeId: WT('coord').id }];
+  writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), workers: [me], worktrees }));
+  const pid = await serve(tree, Number(run(s, ['port', tree]).out));
+  const rm = `orca worktree rm --worktree id:repo::${tree}`;
+  const done = 'orca orchestration send --type worker_done --subject x --body y';
+  assert.match(hook(s, rm, null), /\[servers-running\].*release /);
+  assert.match(hook(s, done, ME), /\[servers-running\].*release --mine/);
+  run(s, ['release', '--mine'], { handle: ME });
+  assert.ok(await gone(pid));
+  assert.equal(hook(s, rm, null), null);
+  assert.equal(hook(s, done, ME), null);
+});
+
+test('doctor finds a server whose worktree is gone and --fix stops it, leaving a live worktree and a plain folder alone', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const [live, deleted] = [worktreeDir(s, 'live'), worktreeDir(s, 'deleted')];
+  const plain = join(s.dir, 'plain');
+  mkdirSync(plain);
+  const liveServer = await serve(live, 47120);
+  const plainServer = await serve(plain, 47121);
+  const deletedServer = await serve(deleted, 47122);
+  rmSync(deleted, { recursive: true });
+  try {
+    const found = JSON.parse(run(s, ['doctor', '--json']).out).environments[0].orphanServers;
+    assert.deepEqual(found.orphans.map((o) => o.match(/port=(\d+)/)[1]).sort(), ['47122']);
+    assert.equal(found.stopped, 0);
+    assert.ok(alive(deletedServer));
+    const fixed = JSON.parse(run(s, ['doctor', '--fix', '--json']).out).environments[0].orphanServers;
+    assert.equal(fixed.stopped, 1);
+    assert.ok(await gone(deletedServer));
+    assert.ok(alive(liveServer) && alive(plainServer));
+  } finally {
+    process.kill(liveServer);
+    process.kill(plainServer);
+  }
+});
+
+test('the command doctor sends to another environment finds the script by its version-free path and runs a sweep', lsofTest, () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const r = spawnSync('sh', ['-c', remoteSweepCommand(false)], { encoding: 'utf8', env: envOf(s) });
+  assert.match(r.stdout, /^sweep done: 0 orphans, 0 stopped/m, r.stderr);
+});
+
+test('release stops the servers of the worktree it names and not those of a worktree nested inside it', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const outer = worktreeDir(s, 'outer');
+  const inner = join(outer, 'nested');
+  mkdirSync(inner);
+  writeFileSync(join(inner, '.git'), 'gitdir: elsewhere\n');
+  const outerServer = await serve(outer, 47130);
+  const innerServer = await serve(inner, 47131);
+  try {
+    assert.deepEqual(JSON.parse(run(s, ['release', outer, '--json']).out).stopped.map((r) => r.port), [47130]);
+    assert.ok(await gone(outerServer));
+    assert.ok(alive(innerServer));
+  } finally {
+    process.kill(innerServer);
+  }
+});
+
+test('a worker that shares a worktree it did not create is not refused for, and does not stop, the servers there', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const shared = worktreeDir(s, 'shared');
+  const me = workerRow('me', 'task_me', null, `repo::${shared}`, { agentTerminalHandle: ME });
+  const worktrees = [{ id: `repo::${shared}`, path: shared, projectId: 'github:org/repo', parentWorktreeId: null }];
+  writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), workers: [me], worktrees }));
+  const pid = await serve(shared, 47140);
+  try {
+    assert.equal(hook(s, 'orca orchestration send --type worker_done --subject x --body y', ME), null);
+    assert.match(run(s, ['release', '--mine'], { handle: ME }).out, /Name a worktree path|nothing running/);
+    assert.ok(alive(pid));
+  } finally {
+    process.kill(pid);
+  }
 });

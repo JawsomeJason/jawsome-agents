@@ -39,3 +39,17 @@ A start with no `--model` and `--effort` runs on the app default, which is neith
 ## Brief
 
 A worker follows its brief over later mail, so a rule missing from the brief is a rule the worker never follows. The table lists the lines every brief must carry. The wrapper and the hook refuse a brief without them.
+
+## Ports
+
+Workers that pick a port by hand collide, and a number picked from a brief such as "a free port above 6110" goes stale as soon as another worker takes it. A lease file per machine, written under a lock, hands each worktree one port and returns it on a rerun, so parallel workers never choose the same one. It skips a port that is listening, whoever holds it, because a lease is no proof that the port is free. It drops the lease of a worktree whose folder is gone. The ranges live in the table's `ports` key, because the free range differs between machines: `range` is what a lease may use, `watch` is what `sweep` inspects, and `commands` names the processes `sweep` may stop (default `node`).
+
+A lease is per machine. A worker on a paired environment leases from that environment's file, because it runs the verb there.
+
+## Servers
+
+`orca worktree rm` stops the terminals in a worktree but not a dev server a worker started with a shell background job, and Orca does not track that process. In one run, 21 Storybook servers outlived their worktrees on two machines, each holding its port and about 170 MB. `release` stops every listener whose working directory is inside the worktree, with SIGTERM and then SIGKILL after three seconds, and frees the lease. The hook refuses `worker_done` and `worktree rm` while one listens, so the refusal names the fix when the mistake happens. A server belongs to the nearest git worktree above its working directory, so releasing a worktree leaves the servers of a worktree nested inside it running. `--mine` skips a worktree that another session shares or that Orca does not nest under a parent, because stopping its servers would stop the coordinator's or a sibling's.
+
+`sweep` finds the ones already orphaned: a listener on the watched range whose working directory no longer exists. A server in a folder that exists is never stopped by `sweep`, because it may be unrelated work. It runs in `doctor` on every environment and in `orca-unwind`.
+
+Limits: `lsof` reads only the processes of the current user, so a server run by another user is neither found nor stopped. A server that changes its working directory after it starts, or a worker's shell that never stops, is not tracked.

@@ -103,6 +103,8 @@ export function findCalls(command) {
       if (sub >= 0) calls.push(...findCalls(t.slice(sub + 2, t.lastIndexOf(')'))));
     }
     const at = tokens.findIndex((t, i) => t === 'orchestration' && ['worker-start', 'send'].includes(tokens[i + 1]));
+    const rm = tokens.findIndex((t, i) => t === 'worktree' && tokens[i + 1] === 'rm');
+    if (at < 0 && rm >= 0) calls.push({ verb: 'worktree-rm', flags: parseFlags(tokens.slice(rm + 2)), dynamic: false, text: tokens.join(' ') });
     if (at < 0) continue;
     const verb = tokens[at + 1];
     const args = tokens.slice(at + 2);
@@ -186,6 +188,12 @@ export function checkDone(helpers) {
       message: `Release your helpers before worker_done: ${list}. Wait for each one's worker_done, run \`orchestration worker-release --dispatch <id> --environment local\`, then list your helper tree in the worker_done body.`,
     },
   ];
+}
+
+export function checkServers(rows, fix) {
+  if (!rows.length) return [];
+  const list = rows.map((r) => `port ${r.port} (pid ${r.pid}, in ${r.cwd})`).join('; ');
+  return [{ rule: 'servers-running', message: `A server still listens in the worktree: ${list}. Stop it first with \`node ${WRAPPER} release ${fix}\`; left running it outlives the worktree and keeps its port.` }];
 }
 
 export const WRAPPER = fileURLToPath(new URL('./orca-mode.mjs', import.meta.url));

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
@@ -151,4 +152,33 @@ test('a refused removal keeps its backup, and a rerun writes a second one beside
   assert.equal(new Set(files).size, files.length);
   const trialDiff = first.backedUp.find((b) => b.path === fx.paths.trial).backup;
   assert.match(readFileSync(trialDiff, 'utf8'), /base migrated/);
+});
+
+test('remove --apply stops a server running in a worktree before it removes the worktree', { skip: spawnSync('lsof', ['-v']).error ? 'lsof is not installed' : false }, async () => {
+  const fx = buildFixture();
+  const started = spawnSync('sh', ['-c', `node -e "require('http').createServer().listen(47190)" >/dev/null 2>&1 & echo $!`], { cwd: fx.paths.rebased, encoding: 'utf8' });
+  const pid = Number(started.stdout);
+  await new Promise((ok) => setTimeout(ok, 500));
+  const r = unwind(fx, 'remove', '--apply');
+  assert.deepEqual(r.serversStopped.map((x) => [x.path, x.port, x.pid]), [[fx.paths.rebased, 47190, pid]]);
+  assert.ok(!existsSync(fx.paths.rebased));
+  for (let i = 0; i < 50; i++) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+  assert.fail('the server outlived its worktree');
+});
+
+test('remove --apply leaves a dirty worktree untouched when the servers in it cannot be checked', async () => {
+  const fx = buildFixture();
+  const bin = mkdtempSync(join(tmpdir(), 'unwind-bin-'));
+  for (const tool of ['git', 'node']) symlinkSync(execFileSync('which', [tool], { encoding: 'utf8' }).trim(), join(bin, tool));
+  const out = execFileSync(process.execPath, [SCRIPT, 'remove', '--apply', '--backup-root', fx.backups, '--notes', fx.notes], { cwd: fx.paths.coordinator, env: { ...fx.env, PATH: bin }, encoding: 'utf8' });
+  const r = JSON.parse(out);
+  assert.ok(r.failed.some((f) => f.path === fx.paths.trial && /release/.test(f.error)), JSON.stringify(r.failed));
+  assert.notEqual(execFileSync('git', ['-C', fx.paths.trial, 'status', '--porcelain'], { encoding: 'utf8' }), '');
 });
