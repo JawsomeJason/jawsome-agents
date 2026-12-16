@@ -4,8 +4,11 @@ import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { buildFixture } from './fixture.mjs';
+import { SLICES, alive, freeBlock, portsTable, serve, stopServers, wait } from './ports.mjs';
+
+afterEach(stopServers);
 
 const SCRIPT = fileURLToPath(new URL('../skills/orca-unwind/scripts/unwind.mjs', import.meta.url));
 
@@ -157,23 +160,15 @@ test('a refused removal keeps its backup, and a rerun writes a second one beside
 test('remove --apply stops a server running in a worktree before it removes the worktree', { skip: spawnSync('lsof', ['-v']).error ? 'lsof is not installed' : false }, async () => {
   const fx = buildFixture();
   const table = join(fx.root, 'models.json');
-  writeFileSync(table, JSON.stringify({ ports: { range: [47100, 47199], watch: [47000, 47199] } }));
+  writeFileSync(table, JSON.stringify(portsTable(SLICES.unwind)));
   fx.env.ORCA_MODE_CONFIG = table;
-  const started = spawnSync('sh', ['-c', `node -e "require('http').createServer().listen(47190)" >/dev/null 2>&1 & echo $!`], { cwd: fx.paths.rebased, encoding: 'utf8' });
-  const pid = Number(started.stdout);
-  await new Promise((ok) => setTimeout(ok, 500));
+  const port = await freeBlock(SLICES.unwind);
+  const pid = await serve(fx.paths.rebased, port);
   const r = unwind(fx, 'remove', '--apply');
-  assert.deepEqual(r.serversStopped.map((x) => [x.path, x.port, x.pid]), [[fx.paths.rebased, 47190, pid]]);
+  assert.deepEqual(r.serversStopped.map((x) => [x.path, x.port, x.pid]), [[fx.paths.rebased, port, pid]]);
   assert.ok(!existsSync(fx.paths.rebased));
-  for (let i = 0; i < 50; i++) {
-    try {
-      process.kill(pid, 0);
-    } catch {
-      return;
-    }
-    await new Promise((ok) => setTimeout(ok, 50));
-  }
-  assert.fail('the server outlived its worktree');
+  for (let i = 0; i < 50 && alive(pid); i++) await wait(50);
+  assert.ok(!alive(pid), 'the server outlived its worktree');
 });
 
 test('remove --apply leaves a dirty worktree untouched when the servers in it cannot be checked', async () => {

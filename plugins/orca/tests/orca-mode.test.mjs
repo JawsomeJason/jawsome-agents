@@ -3,11 +3,11 @@ import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { connect } from 'node:net';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { audit } from '../skills/orca-mode/scripts/audit.mjs';
 import { nestPlan, remoteSweepCommand, sameProject } from '../skills/orca-mode/scripts/orca-mode.mjs';
 import { checkStart, findCalls } from '../skills/orca-mode/scripts/rules.mjs';
+import { SLICES, alive, freeBlock, freePortOutside, portsTable, serve, stopServers, wait } from './ports.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
 const SCRIPT = join(here, '../skills/orca-mode/scripts/orca-mode.mjs');
@@ -219,8 +219,11 @@ test('a project matches across environments that name the same GitHub repo throu
 });
 
 const HAS_LSOF = !spawnSync('lsof', ['-v']).error;
-const PORTS = { ports: { range: [47100, 47199], watch: [47000, 47199] } };
+const SLICE = SLICES.orcaMode;
+const PORTS = portsTable(SLICE);
 const lsofTest = { skip: HAS_LSOF ? false : 'lsof is not installed' };
+
+afterEach(stopServers);
 
 function runAsync(s, args) {
   const env = envOf(s);
@@ -240,36 +243,6 @@ function worktreeDir(s, name) {
   return realpathSync(dir);
 }
 
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-
-const listening = (port) =>
-  new Promise((ok) =>
-    connect(port, '127.0.0.1')
-      .on('connect', function () {
-        this.destroy();
-        ok(true);
-      })
-      .on('error', () => ok(false)),
-  );
-
-async function serve(cwd, port) {
-  const r = spawnSync('sh', ['-c', `node -e "require('http').createServer().listen(${port})" >/dev/null 2>&1 & echo $!`], { cwd, encoding: 'utf8' });
-  for (let i = 0; i < 100; i++) {
-    if (await listening(port)) return Number(r.stdout);
-    await wait(50);
-  }
-  throw new Error(`server on ${port} did not start`);
-}
-
 async function gone(pid) {
   for (let i = 0; i < 100 && alive(pid); i++) await wait(50);
   return !alive(pid);
@@ -282,21 +255,18 @@ test('two workers leasing at once get different ports, and a rerun gets its own 
   const ports = got.map((g) => Number(g.out));
   assert.ok(got.every((g) => g.code === 0), JSON.stringify(got));
   assert.equal(new Set(ports).size, 6);
-  assert.ok(ports.every((p) => p >= 47100 && p <= 47199));
+  assert.ok(ports.every((p) => p >= SLICE[0] && p <= SLICE[1]));
   const again = await Promise.all(trees.map((t) => runAsync(s, ['port', t])));
   assert.deepEqual(again.map((g) => Number(g.out)), ports);
 });
 
 test('a lease skips a port that is listening and a port leased to another worktree', lsofTest, async () => {
-  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const base = await freeBlock(SLICE, 3);
+  const s = scratch({ table: { ...TABLE, ...portsTable(SLICE, [base, base + 2]) } });
   const [a, b] = [worktreeDir(s, 'a'), worktreeDir(s, 'b')];
-  const pid = await serve(s.dir, 47100);
-  try {
-    assert.equal(run(s, ['port', a]).out.trim(), '47101');
-    assert.equal(run(s, ['port', b]).out.trim(), '47102');
-  } finally {
-    process.kill(pid);
-  }
+  await serve(s.dir, base);
+  assert.equal(run(s, ['port', a]).out.trim(), String(base + 1));
+  assert.equal(run(s, ['port', b]).out.trim(), String(base + 2));
 });
 
 test('the default range is 6100 to 6199 when the table sets none', lsofTest, () => {
@@ -312,17 +282,13 @@ test('release stops a server started in the worktree, spares one elsewhere, and 
   const otherPort = Number(run(s, ['port', other]).out);
   const mineServer = await serve(mine, myPort);
   const otherServer = await serve(other, otherPort);
-  try {
-    const out = JSON.parse(run(s, ['release', mine, '--json']).out);
-    assert.deepEqual(out.stopped.map((r) => r.port), [myPort]);
-    assert.deepEqual(out.freed, [{ path: mine, port: myPort }]);
-    assert.ok(await gone(mineServer));
-    assert.ok(alive(otherServer));
-    const leases = JSON.parse(readFileSync(join(s.dir, 'ports.json'), 'utf8'));
-    assert.deepEqual(Object.keys(leases), [other]);
-  } finally {
-    process.kill(otherServer);
-  }
+  const out = JSON.parse(run(s, ['release', mine, '--json']).out);
+  assert.deepEqual(out.stopped.map((r) => r.port), [myPort]);
+  assert.deepEqual(out.freed, [{ path: mine, port: myPort }]);
+  assert.ok(await gone(mineServer));
+  assert.ok(alive(otherServer));
+  const leases = JSON.parse(readFileSync(join(s.dir, 'ports.json'), 'utf8'));
+  assert.deepEqual(Object.keys(leases), [other]);
 });
 
 test('the hook refuses worktree rm and worker_done while a server runs there, and names the release command', lsofTest, async () => {
@@ -347,23 +313,19 @@ test('doctor finds a server whose worktree is gone and --fix stops it, leaving a
   const [live, deleted] = [worktreeDir(s, 'live'), worktreeDir(s, 'deleted')];
   const plain = join(s.dir, 'plain');
   mkdirSync(plain);
-  const liveServer = await serve(live, 47120);
-  const plainServer = await serve(plain, 47121);
-  const deletedServer = await serve(deleted, 47122);
+  const base = await freeBlock(SLICE, 3);
+  const liveServer = await serve(live, base);
+  const plainServer = await serve(plain, base + 1);
+  const deletedServer = await serve(deleted, base + 2);
   rmSync(deleted, { recursive: true });
-  try {
-    const found = JSON.parse(run(s, ['doctor', '--json']).out).environments[0].orphanServers;
-    assert.deepEqual(found.orphans.map((o) => o.match(/port=(\d+)/)[1]).sort(), ['47122']);
-    assert.equal(found.stopped, 0);
-    assert.ok(alive(deletedServer));
-    const fixed = JSON.parse(run(s, ['doctor', '--fix', '--json']).out).environments[0].orphanServers;
-    assert.equal(fixed.stopped, 1);
-    assert.ok(await gone(deletedServer));
-    assert.ok(alive(liveServer) && alive(plainServer));
-  } finally {
-    process.kill(liveServer);
-    process.kill(plainServer);
-  }
+  const found = JSON.parse(run(s, ['doctor', '--json']).out).environments[0].orphanServers;
+  assert.deepEqual(found.orphans.map((o) => o.match(/port=(\d+)/)[1]).sort(), [String(base + 2)]);
+  assert.equal(found.stopped, 0);
+  assert.ok(alive(deletedServer));
+  const fixed = JSON.parse(run(s, ['doctor', '--fix', '--json']).out).environments[0].orphanServers;
+  assert.equal(fixed.stopped, 1);
+  assert.ok(await gone(deletedServer));
+  assert.ok(alive(liveServer) && alive(plainServer));
 });
 
 test('the command doctor sends to another environment finds the script by its version-free path and runs a sweep', lsofTest, () => {
@@ -375,13 +337,9 @@ test('the command doctor sends to another environment finds the script by its ve
 test('release spares a listener in the worktree outside ports.watch', lsofTest, async () => {
   const s = scratch({ table: { ...TABLE, ...PORTS } });
   const mine = worktreeDir(s, 'mine');
-  const agentSocket = await serve(mine, 47250);
-  try {
-    assert.deepEqual(JSON.parse(run(s, ['release', mine, '--json']).out).stopped, []);
-    assert.ok(alive(agentSocket));
-  } finally {
-    process.kill(agentSocket);
-  }
+  const agentSocket = await serve(mine, await freePortOutside());
+  assert.deepEqual(JSON.parse(run(s, ['release', mine, '--json']).out).stopped, []);
+  assert.ok(alive(agentSocket));
 });
 
 test('release spares the process that called it, even several levels up', lsofTest, async () => {
@@ -407,15 +365,12 @@ test('release stops the servers of the worktree it names and not those of a work
   const inner = join(outer, 'nested');
   mkdirSync(inner);
   writeFileSync(join(inner, '.git'), 'gitdir: elsewhere\n');
-  const outerServer = await serve(outer, 47130);
-  const innerServer = await serve(inner, 47131);
-  try {
-    assert.deepEqual(JSON.parse(run(s, ['release', outer, '--json']).out).stopped.map((r) => r.port), [47130]);
-    assert.ok(await gone(outerServer));
-    assert.ok(alive(innerServer));
-  } finally {
-    process.kill(innerServer);
-  }
+  const base = await freeBlock(SLICE, 2);
+  const outerServer = await serve(outer, base);
+  const innerServer = await serve(inner, base + 1);
+  assert.deepEqual(JSON.parse(run(s, ['release', outer, '--json']).out).stopped.map((r) => r.port), [base]);
+  assert.ok(await gone(outerServer));
+  assert.ok(alive(innerServer));
 });
 
 test('a worker that shares a worktree it did not create is not refused for, and does not stop, the servers there', lsofTest, async () => {
@@ -424,14 +379,10 @@ test('a worker that shares a worktree it did not create is not refused for, and 
   const me = workerRow('me', 'task_me', null, `repo::${shared}`, { agentTerminalHandle: ME });
   const worktrees = [{ id: `repo::${shared}`, path: shared, projectId: 'github:org/repo', parentWorktreeId: null }];
   writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), workers: [me], worktrees }));
-  const pid = await serve(shared, 47140);
-  try {
-    assert.equal(hook(s, 'orca orchestration send --type worker_done --subject x --body y', ME), null);
-    assert.match(run(s, ['release', '--mine'], { handle: ME }).out, /Name a worktree path|nothing running/);
-    assert.ok(alive(pid));
-  } finally {
-    process.kill(pid);
-  }
+  const pid = await serve(shared, await freeBlock(SLICE));
+  assert.equal(hook(s, 'orca orchestration send --type worker_done --subject x --body y', ME), null);
+  assert.match(run(s, ['release', '--mine'], { handle: ME }).out, /Name a worktree path|nothing running/);
+  assert.ok(alive(pid));
 });
 
 test('the brief check requires the base branch, pre-PR review and required-skill subagent lines', () => {
