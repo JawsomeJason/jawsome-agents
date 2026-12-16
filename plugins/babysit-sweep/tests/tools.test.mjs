@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catchup } from "../skills/babysit-sweep/scripts/catchup.mjs";
 import { changes, needsOf, ordered, render } from "../skills/babysit-sweep/scripts/table.mjs";
-import { triage } from "../skills/babysit-sweep/scripts/triage.mjs";
+import { fingerprint, triage, triageSnapshot } from "../skills/babysit-sweep/scripts/triage.mjs";
 
 const row = (number, verdict, extra = {}) => ({ repo: "example-org/web", number, title: "t", url: `https://host.example/${number}`, draft: false, stackParent: null, reviewDecision: "REVIEW_REQUIRED", unresolvedThreads: 0, failingChecks: [], verdict, ...extra });
 
@@ -42,20 +41,34 @@ test("triage keeps the first error lines and the known causes", () => {
   assert.equal(out.errors[0], "Error: tool does not support this host");
 });
 
-test("catchup updates in stack order, stops a stack at a conflict and spares approved pull requests", () => {
-  const rows = [
-    row(2, "behind", { stackParent: 1 }),
-    row(1, "conflict"),
-    row(3, "behind", { reviewDecision: "APPROVED" }),
-    row(4, "ci-failing"),
-  ];
-  const calls = [];
-  const run = (r) => {
-    calls.push(r.number);
-    return r.number === 1 ? { ok: false, reason: "conflicts" } : { ok: true };
-  };
-  const out = catchup(rows, { run });
-  assert.deepEqual(calls, [1]);
-  assert.deepEqual(out.map((o) => [o.pr.split("#")[1], o.action]), [["1", "needs a person"], ["2", "skipped"], ["3", "skipped"]]);
-  assert.deepEqual(catchup(rows, { dryRun: true, approved: true }).map((o) => o.action), ["would update", "would update", "would update"]);
+test("triage fingerprints the first real error, the same across runs, paths, times and hashes", () => {
+  const log = (dir, sha) => ["2000-01-01T00:00:00Z start", `2000-01-01T00:00:01Z Error: ${dir}/src/a.ts:12:3 module ${sha} not found`, "2000-01-01T00:00:02Z ##[error]Process completed with exit code 1."].join("\n");
+  const a = triage("u", { read: () => log("/srv/one/work", "deadbeef1") });
+  const b = triage("u", { read: () => log("/tmp/two", "cafef00d2") });
+  assert.equal(a.fingerprint, b.fingerprint);
+  assert.notEqual(a.fingerprint, triage("u", { read: () => "Error: something else" }).fingerprint);
+  assert.equal(fingerprint("##[error]Process completed with exit code 1."), fingerprint("Process completed with exit code 2."));
+});
+
+test("triageSnapshot reads each failing counted check's log once and keeps the result by job", () => {
+  const snapshot = () => ({ prs: [{ checks: [
+    { name: "build", bucket: "fail", url: "https://github.com/example-org/web/actions/runs/1/job/11" },
+    { name: "UI Review", bucket: "fail", url: "https://github.com/example-org/web/actions/runs/1/job/12" },
+    { name: "lint", bucket: "pass", url: "https://github.com/example-org/web/actions/runs/1/job/13" },
+  ] }] });
+  const reads = [];
+  const read = (url) => (reads.push(url), "Error: flaky timeout");
+  const config = { ignoreChecks: ["UI Review"], signatures: [{ match: "flaky", cause: "c", remedy: "r", action: "rerun-failed" }] };
+  const out = triageSnapshot(snapshot(), { config, read });
+  assert.deepEqual(reads, ["https://github.com/example-org/web/actions/runs/1/job/11"]);
+  assert.equal(out.prs[0].checks[0].signature.action, "rerun-failed");
+  assert.ok(out.prs[0].checks[0].fingerprint);
+  assert.equal(out.prs[0].checks[1].fingerprint, undefined);
+});
+
+test("render shows each pull request's lane and action once actions are given", () => {
+  const r = row(1, "behind", { headSha: "s" });
+  const actions = [{ pr: "example-org/web#1", headSha: "s", lane: "script", kind: "update-branch", why: "the base moved | merge it in", key: "k" }];
+  const text = render([r], {}, actions, [{ pr: "example-org/web#1", headSha: "s", kind: "rerun-held", result: "failed" }]);
+  assert.match(text, /\| behind \| script \| update-branch: the base moved \\\| merge it in \(at this head: rerun-held failed\) \|/);
 });

@@ -1,6 +1,6 @@
 {
   "name": "babysit-sweep",
-  "description": "Reads every open pull request of the user in a few batched calls, gives each a verdict, and runs the babysit skill only on the ones that need work, on a heartbeat.",
+  "description": "Keeps open pull requests free of red checks and unanswered threads: batched reads, a tested decide script that sends each pull request to a script, a model or the owner, and an hourly gate. Never merges, marks ready or pings.",
   "version": "0.2.0",
   "author": {
     "name": "Jason Featheringham",
