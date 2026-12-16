@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "setup.mjs output",
+  "description": "Plain text, one line per rule in the rules file: `<topic>: <outcome>`. A person can write the same result by hand.",
+  "type": "string",
+  "pattern": "^([a-z0-9-]+: (already covered|added|replaced|would add|would replace [0-9]+ line\\(s\\) and add)( \\(kept existing memory/[a-z0-9-]+\\.md\\))?\\n)+$"
+}
