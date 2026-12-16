@@ -1,0 +1,194 @@
+{
+  "data": {
+    "search": {
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": null
+      },
+      "nodes": [
+        {
+          "id": "PR_101",
+          "number": 101,
+          "title": "Change 101",
+          "url": "https://git.example/example-org/web/pull/101",
+          "isDraft": false,
+          "headRefName": "feat/a",
+          "baseRefName": "main",
+          "mergeable": "CONFLICTING",
+          "mergeStateStatus": "DIRTY",
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "reviewThreads": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": []
+          }
+        },
+        {
+          "id": "PR_102",
+          "number": 102,
+          "title": "Change 102",
+          "url": "https://git.example/example-org/web/pull/102",
+          "isDraft": false,
+          "headRefName": "feat/b",
+          "baseRefName": "feat/a",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "BLOCKED",
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "reviewThreads": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": [
+              {
+                "isResolved": false
+              },
+              {
+                "isResolved": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "PR_103",
+          "number": 103,
+          "title": "Change 103",
+          "url": "https://git.example/example-org/web/pull/103",
+          "isDraft": false,
+          "headRefName": "feat/c",
+          "baseRefName": "main",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "BLOCKED",
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "reviewThreads": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": []
+          }
+        },
+        {
+          "id": "PR_104",
+          "number": 104,
+          "title": "Change 104",
+          "url": "https://git.example/example-org/web/pull/104",
+          "isDraft": false,
+          "headRefName": "feat/d",
+          "baseRefName": "main",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "BLOCKED",
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "reviewThreads": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": []
+          }
+        },
+        {
+          "id": "PR_105",
+          "number": 105,
+          "title": "Change 105",
+          "url": "https://git.example/example-org/web/pull/105",
+          "isDraft": false,
+          "headRefName": "feat/e",
+          "baseRefName": "main",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "CLEAN",
+          "reviewDecision": "APPROVED",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "reviewThreads": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": []
+          }
+        },
+        {
+          "id": "PR_106",
+          "number": 106,
+          "title": "Change 106",
+          "url": "https://git.example/example-org/web/pull/106",
+          "isDraft": false,
+          "headRefName": "feat/f",
+          "baseRefName": "release/1",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "BLOCKED",
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "reviewThreads": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": []
+          }
+        },
+        {
+          "id": "PR_107",
+          "number": 107,
+          "title": "Change 107",
+          "url": "https://git.example/example-org/web/pull/107",
+          "isDraft": false,
+          "headRefName": "feat/g",
+          "baseRefName": "main",
+          "mergeable": "MERGEABLE",
+          "mergeStateStatus": "BLOCKED",
+          "reviewDecision": "REVIEW_REQUIRED",
+          "repository": {
+            "nameWithOwner": "example-org/web",
+            "defaultBranchRef": {
+              "name": "main"
+            }
+          },
+          "reviewThreads": {
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            },
+            "nodes": []
+          }
+        }
+      ]
+    }
+  }
+}
