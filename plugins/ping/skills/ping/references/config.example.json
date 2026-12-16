@@ -11,8 +11,8 @@
   "layouts": {
     "C0000000000": {
       "groups": [
-        { "team": "example-org/core-sme", "mention": "{who}, these need your blessing :pray:" },
-        { "team": "example-org/core" }
+        { "team": "example-org/core" },
+        { "team": "example-org/core-sme", "subteam": "S0000000000" }
       ]
     }
   },
