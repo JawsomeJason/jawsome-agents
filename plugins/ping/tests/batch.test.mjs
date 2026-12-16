@@ -52,6 +52,7 @@ function fakeClient({
   rules = { main: [{ type: "pull_request", parameters: { require_code_owner_review: true } }], release: [{ type: "pull_request", parameters: { require_code_owner_review: true } }] },
   owned = { main: codeowners, release: releaseCodeowners },
   restFiles = {},
+  classic = {},
 } = {}) {
   const client = { calls: 0, log: [], searches: [] };
   const record = (kind, what) => {
@@ -83,6 +84,12 @@ function fakeClient({
   };
   client.rest = (path) => {
     record("rest", path);
+    if (path.includes("/protection")) {
+      const found = classic[decodeURIComponent(/\/branches\/(.*)\/protection/.exec(path)[1])];
+      if (found instanceof Error) throw found;
+      if (!found) throw new Error("gh: Not Found (HTTP 404)");
+      return found;
+    }
     return rules[decodeURIComponent(path.split("/rules/branches/")[1])] ?? [];
   };
   client.lines = (path) => {
@@ -241,6 +248,65 @@ test("a pull request on a branch other than the default is grouped by that branc
   const onMain = buildPlan({ prs: prs.map((p) => (p.number === 1520 ? { ...p, baseBranch: "main" } : p)), history: [], config, owners, now: NOW });
   const core = onMain.actions.find((a) => a.kind === "send" && a.pr.includes("example-org/web#1520"));
   assert.doesNotMatch(core.args.message, /blessing/);
+});
+
+const storefront = {
+  ...config,
+  repos: ["example-org/storefront"],
+  layouts: { C1: { groups: [{ team: "example-org/ui-sme", mention: "{who}, these need your blessing" }, { team: "example-org/ui" }] } },
+};
+const storefrontCodeowners = "* @example-org/ui\n/* @example-org/ui-sme\n.github/ @example-org/ui-sme\n*.test.*\n";
+const onRelease = (n, ...paths) =>
+  node(n, {
+    baseRefName: "release",
+    repository: { nameWithOwner: "example-org/storefront", defaultBranchRef: { name: "main" } },
+    files: { pageInfo: { hasNextPage: false }, nodes: paths.map((path) => ({ path, changeType: "MODIFIED" })) },
+  });
+const storefrontPlan = (nodes, opts) => {
+  const client = fakeClient({ pages: [{ pageInfo: { hasNextPage: false }, nodes }], owned: { release: storefrontCodeowners }, ...opts });
+  const { prs, owners } = read(client, storefront);
+  return { client, plan: buildPlan({ prs, history: [], config: storefront, owners, now: NOW }) };
+};
+
+test("a pull request on release is grouped by release's own CODEOWNERS and ruleset, with the mention line", () => {
+  const rules = { release: [{ type: "pull_request", parameters: { require_code_owner_review: true } }] };
+  const { plan } = storefrontPlan([onRelease(7001, ".github/workflows/ci.yml"), onRelease(7002, "apps/product/src/Dialog.tsx")], { rules });
+  const sends = plan.actions.filter((a) => a.kind === "send");
+  assert.equal(sends.length, 2);
+  assert.match(sends.find((a) => a.pr.includes("example-org/storefront#7001")).args.message, /<@U1> or <@U2>, these need your blessing$/);
+  assert.doesNotMatch(sends.find((a) => a.pr.includes("example-org/storefront#7002")).args.message, /blessing/);
+});
+
+test("owner lookups cost the same for one pull request on a base as for many", () => {
+  const rules = { release: [{ type: "pull_request", parameters: { require_code_owner_review: true } }] };
+  const owned = (nodes) => {
+    const client = fakeClient({ pages: [{ pageInfo: { hasNextPage: false }, nodes }], owned: { release: storefrontCodeowners }, rules });
+    const prs = fetchPrs({ repos: storefront.repos, config: storefront, client });
+    const before = client.calls;
+    fetchOwners(prs, storefront, client);
+    return client.calls - before;
+  };
+  assert.equal(owned([onRelease(1, "a.ts")]), owned([1, 2, 3, 4, 5].map((n) => onRelease(n, `a${n}.ts`))));
+});
+
+test("a base with no pull_request ruleset falls back to classic branch protection", () => {
+  const classic = { release: { required_pull_request_reviews: { require_code_owner_reviews: true } } };
+  const { client, plan } = storefrontPlan([onRelease(7003, ".github/workflows/ci.yml")], { rules: { release: [] }, classic });
+  assert.match(plan.actions[0].args.message, /these need your blessing$/);
+  assert.deepEqual(client.log.filter((l) => l.kind === "rest").map((l) => l.what), ["repos/example-org/storefront/rules/branches/release", "repos/example-org/storefront/branches/release/protection"]);
+});
+
+test("a base with neither ruleset nor protection needs only the general approval", () => {
+  const { plan } = storefrontPlan([onRelease(7004, ".github/workflows/ci.yml")], { rules: { release: [] } });
+  assert.doesNotMatch(plan.actions[0].args.message, /blessing/);
+});
+
+test("classic protection is not read when a pull_request ruleset answers, and an error other than 404 is not swallowed", () => {
+  const withRule = storefrontPlan([onRelease(7005, "a.ts")], { rules: { release: [{ type: "pull_request", parameters: {} }] } });
+  assert.ok(withRule.client.log.every((l) => !l.what.includes("/protection")));
+  const forbidden = new Error("gh: Resource not accessible (HTTP 403)");
+  const client = fakeClient({ pages: [{ pageInfo: { hasNextPage: false }, nodes: [onRelease(7006, "a.ts")] }], rules: { release: [] }, classic: { release: forbidden } });
+  assert.throws(() => read(client, storefront), /HTTP 403/);
 });
 
 test("a pull request whose base branch has no owner data is skipped, never put in the last group", () => {
