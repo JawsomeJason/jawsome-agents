@@ -10,6 +10,8 @@ A review ask posted by hand drifts in format, lands outside its thread and pings
 
 Threading: a pull request replies in an existing thread only when it, or a pull request in its stack, is already linked there. Any other ask is a new top-level post, even on a day with earlier asks.
 
+Grouping: a channel with a `layouts` entry gets one post per approval group, decided by the changed files and CODEOWNERS, with a closing line that asks the owning team. Other channels keep the plain post. [Layouts](references/config.md#layouts).
+
 Set up once: copy [config.example.json](references/config.example.json) to a private path outside any repo and fill it in. [Every key](references/config.md).
 
 1. Pick the mode. Post unless the request says preview or dry run. The script's readiness, hours and double-ping checks already decide what may go out. A preview sends nothing and passes `--dry-run`.
@@ -18,7 +20,7 @@ Set up once: copy [config.example.json](references/config.example.json) to a pri
 4. Run `node scripts/ping.mjs --history <file> [--config <file>] [--pr <ref>]... [--dry-run]`. A `<ref>` is a pull request URL or `repo#number`. With no `--pr` it takes the user's open pull requests in the configured repos. It writes the plan, prints a preview and prints the plan path. [Plan shape](references/schemas/ping.schema.json).
 5. Print the preview. In preview mode stop here. Otherwise carry on without waiting.
 6. Post mode, the default: go through `actions` in order.
-   - `send`: call the connector's send-message operation with `args` exactly as given. Each action carries its own `channel_id`. Add nothing and edit nothing. If it has `threadTsFrom`, first set `args.thread_ts` to the timestamp the send for that action id returned.
+   - `send`: call the connector's send-message operation with `args` exactly as given, mention line included. Each action carries its own `channel_id`. Add nothing and edit nothing. If it has `threadTsFrom`, first set `args.thread_ts` to the timestamp the send for that action id returned.
    - `skip`: send nothing and report the reason.
    - `hold`: send nothing and report that the hours rule held it.
    - `needs-reply`: read the thread at `thread_ts`, write a short answer to `question` (mention `changed` if it is not empty), and send it as a reply in that thread with `args` shaped like the other sends: the action's `channel_id`, `thread_ts`, and no broadcast. This is the only text you write.

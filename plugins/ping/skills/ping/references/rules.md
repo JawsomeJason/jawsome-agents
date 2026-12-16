@@ -10,3 +10,4 @@ Why each rule exists. The script applies them, so an agent never has to remember
 - **Working hours.** Outside them every send becomes a `hold`. The agent reports the holds and sends nothing.
 - **Dry run.** Opt-in, for a request that says preview. A `--dry-run` plan is marked so nothing in it is sent. The readiness, hours and double-ping rules above are what make posting by default safe.
 - **The text is fixed.** The script writes every message, and the agent never edits one, so the format stays the same from run to run. A `needs-reply` is the one message the agent writes.
+- **Group by approval, from data.** Who must approve is decided by the changed files, the repo's CODEOWNERS and the ruleset, never by an agent's judgment, so the same pull request lands in the same group each run. A channel opts in through `layouts`, because only some channels want the split.
