@@ -28,6 +28,7 @@ Flags:
 Output: one JSON document on stdout (references/schemas/unwind.schema.json).`;
 
 const ORCA = process.env.ORCA_CLI_COMMAND || 'orca';
+const MODE = fileURLToPath(new URL('../../orca-mode/scripts/orca-mode.mjs', import.meta.url));
 const SETTLED = new Set(['succeeded', 'failed', 'stopped', 'canceled', 'cancelled', 'abandoned']);
 const CACHE_DIRS = new Set(['node_modules', '.cache', '.turbo', '.next', '.vite', '.parcel-cache', '.pnpm-store', 'storybook-static', 'coverage', '.eslintcache', 'styled-system']);
 const CACHE_FILES = new Set(['.DS_Store']);
@@ -80,6 +81,16 @@ function orca(args) {
     return { ok: false, error: { code: 'not_json', message: r.err || r.out.slice(0, 300) } };
   }
   return doc.ok === false ? { ok: false, error: doc.error } : { ok: true, result: doc.result ?? doc };
+}
+
+function stopServers(path) {
+  if (!existsSync(MODE)) throw new Error(`orca-mode is not installed beside orca-unwind, so servers in ${path} cannot be stopped first`);
+  const r = sh(process.execPath, [MODE, 'release', path, '--json']);
+  try {
+    return JSON.parse(r.out).stopped ?? [];
+  } catch {
+    throw new Error(`orca-mode release ${path}: ${r.err || r.out.slice(0, 300)}`);
+  }
 }
 
 const real = (p) => (p && existsSync(p) ? realpathSync(p) : p && resolve(p));
@@ -361,7 +372,7 @@ function cmdSort(o) {
 function cmdRemove(o) {
   const before = freeBytes();
   const { inv, worktrees, folders } = sortAll(o);
-  const done = { removed: [], backedUp: [], leftAlone: [], failed: [], foldersDeleted: [] };
+  const done = { removed: [], backedUp: [], leftAlone: [], failed: [], foldersDeleted: [], serversStopped: [] };
   for (const w of worktrees) if (w.bin === 'leave') done.leftAlone.push({ path: w.path, reason: w.reason });
   for (const f of folders) if (f.bin === 'leave') done.leftAlone.push({ path: f.path, reason: f.reason });
   if (!o.apply) return reportOf('remove', o, { freeBytesBefore: before, plan: { worktrees, folders }, backupsPastRetention: oldBackups(o.backupRoot), ...done });
@@ -374,6 +385,7 @@ function cmdRemove(o) {
       continue;
     }
     try {
+      if (existsSync(w.path)) done.serversStopped.push(...stopServers(w.path).map((r) => ({ path: w.path, port: r.port, pid: r.pid })));
       if (existsSync(w.path) && now.bin === 'backup') {
         const file = backupPath(wt, now.kind, o);
         if (now.kind === 'diff') writeVerifiedDiff(w.path, file);

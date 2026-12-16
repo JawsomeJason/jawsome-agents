@@ -2,7 +2,10 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { checkDone, checkStart, findCalls, kindFor, loadConfig, readSpec } from './rules.mjs';
+import { homedir } from 'node:os';
+import { relative } from 'node:path';
+import { leasePort, releaseWorktrees, runningIn, sweepOrphans } from './ports.mjs';
+import { checkDone, checkServers, checkStart, findCalls, kindFor, loadConfig, readSpec, WRAPPER } from './rules.mjs';
 
 const ORCA = process.env.ORCA_MODE_ORCA || process.env.ORCA_CLI_COMMAND || 'orca';
 const USAGE = `Usage: orca-mode.mjs <verb> [options]
@@ -17,7 +20,14 @@ const USAGE = `Usage: orca-mode.mjs <verb> [options]
   hook                     Read a pre-tool-use event on stdin; deny a worker-start or worker_done that breaks a rule.
   nest [--run <id>] [--root <worktree id>] [--apply]
                            List workers not nested under their parent; --apply sets the parent through Orca.
-  doctor                   Per environment: headroom, repo set up, and each configured probe, run in an Orca terminal there.
+  doctor [--fix]           Per environment: headroom, repo set up, each configured probe, and dev servers left by a removed
+                           worktree, run in an Orca terminal there. --fix stops those servers.
+  port [<worktree path>]   Lease a free dev-server port from the table's ports.range to a worktree (default: this one).
+                           A rerun returns the same port. Prints the number.
+  release <path>... | --mine
+                           Stop every server listening inside each worktree and free its port lease. --mine means this
+                           session's own worktree and its helpers' worktrees.
+  sweep [--fix]            List dev servers on ports.watch whose worktree is gone; --fix stops them.
 Every verb prints JSON with --json.`;
 
 function orca(args, { allowFail = false } = {}) {
@@ -66,7 +76,7 @@ export function detectRole() {
   const me = all.find((r) => r.terminal === handle);
   if (!me) return { role: 'coordinator', me: null, helpers: [] };
   const helpers = all.filter((r) => r.parentTaskId === me.taskId);
-  return { role: helpers.length ? 'sub-orchestrator' : 'worker', me, helpers };
+  return { role: helpers.length ? 'sub-orchestrator' : 'worker', me, helpers, all };
 }
 
 function splitArgs(argv) {
@@ -248,18 +258,97 @@ function cmdHook() {
   }
   const command = event.tool_input?.command;
   if (typeof command !== 'string') return;
-  const calls = findCalls(command).filter((c) => c.verb === 'worker-start' || c.flags['--type'] === 'worker_done');
+  const calls = findCalls(command).filter((c) => c.verb === 'worker-start' || c.verb === 'worktree-rm' || c.flags['--type'] === 'worker_done');
   if (!calls.length) return;
   const config = loadConfig();
   const who = detectRole();
   const problems = [];
   for (const call of calls) {
     if (call.verb === 'worker-start') problems.push(...checkStart(call.flags, { role: who.role, config, via: 'hook', spec: readSpec(call.flags, event.cwd), dynamic: call.dynamic }));
-    else problems.push(...checkDone(who.helpers));
+    else if (call.verb === 'worktree-rm') {
+      const path = call.flags['--environment'] && call.flags['--environment'] !== 'local' ? null : selectorPath(call.flags['--worktree']);
+      if (path) problems.push(...serversIn([path], path));
+    } else {
+      problems.push(...checkDone(who.helpers));
+      problems.push(...serversIn(ownedPaths(who, worktreeList()), '--mine'));
+    }
   }
   if (!problems.length) return;
   const reason = `Blocked by orca-mode (${who.role}):\n${problems.map((p) => `- [${p.rule}] ${p.message}`).join('\n')}`;
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
+}
+
+function selectorPath(selector) {
+  if (typeof selector !== 'string') return null;
+  if (selector.startsWith('path:')) return selector.slice('path:'.length);
+  return selector.startsWith('id:') && selector.includes('::') ? selector.slice(selector.indexOf('::') + 2) : null;
+}
+
+export function ownedPaths(who, worktrees) {
+  if (!who.me) return [];
+  const own = who.me.worktreeId;
+  const helperIds = new Set(who.helpers.map((h) => h.dispatchId));
+  const shared = who.all.some((r) => r.dispatchId !== who.me.dispatchId && !helperIds.has(r.dispatchId) && r.worktreeId === own);
+  const nested = worktrees.some((w) => w.id === own && w.parentWorktreeId);
+  const ids = [!shared && nested && own, ...who.helpers.map((h) => h.worktreeId).filter((id) => id !== own)];
+  return [...new Set(ids.filter(Boolean).map((id) => selectorPath(`id:${id}`)).filter(Boolean))];
+}
+
+const worktreeList = () => orca(['worktree', 'list', '--environment', 'local'], { allowFail: true }).result?.worktrees ?? [];
+
+function serversIn(paths, fix) {
+  if (!paths.length) return [];
+  try {
+    return checkServers(runningIn(paths), fix);
+  } catch {
+    return [];
+  }
+}
+
+function cmdPort(argv, asJson) {
+  const path = argv.find((a) => !a.startsWith('--')) ?? process.cwd();
+  const lease = leasePort(path, loadConfig());
+  report(lease, asJson, String(lease.port));
+}
+
+const stoppedLine = (r) => `stopped port=${r.port} pid=${r.pid} cwd=${r.cwd}`;
+
+function cmdRelease(argv, asJson) {
+  const who = argv.includes('--mine') ? detectRole() : null;
+  const paths = [...argv.filter((a) => !a.startsWith('--')), ...(who ? ownedPaths(who, worktreeList()) : [])];
+  if (!paths.length) return fail("Name a worktree path (release <path>), or pass --mine for this session's own worktree and its helpers' worktrees. A coordinator names the path of the worktree it is about to remove.", asJson);
+  const out = releaseWorktrees(paths);
+  const lines = [...out.stopped.map(stoppedLine), ...out.freed.map((f) => `freed lease port=${f.port} path=${f.path}`)];
+  report({ paths, ...out }, asJson, lines.length ? lines.join('\n') : 'nothing running and no lease held');
+}
+
+function cmdSweep(argv, asJson) {
+  const out = sweepOrphans(loadConfig(), argv.includes('--fix'));
+  const lines = [...out.orphans.map((o) => `orphan port=${o.port} pid=${o.pid} cwd=${o.cwd}`), ...out.stopped.map(stoppedLine), `sweep done: ${out.orphans.length} orphans, ${out.stopped.length} stopped`];
+  report(out, asJson, lines.join('\n'));
+}
+
+export function remoteSweepCommand(fix) {
+  const rel = relative(homedir(), WRAPPER);
+  const flag = fix ? ' --fix' : '';
+  if (rel.startsWith('..')) return `node "${WRAPPER}" sweep${flag}`;
+  const glob = rel.replace(/ /g, '\\ ').replace(/[^/]+(\/skills\/orca-mode\/scripts\/orca-mode\.mjs)$/, '*$1');
+  return `S=$(ls -d "$HOME"/${glob} 2>/dev/null | sort -V | tail -1); node "$S" sweep${flag}`;
+}
+
+function sweepOn(env, setup, fix, config) {
+  if (env.id === 'local') {
+    try {
+      const out = sweepOrphans(config, fix);
+      return { orphans: out.orphans.map((o) => `port=${o.port} pid=${o.pid} cwd=${o.cwd}`), stopped: out.stopped.length };
+    } catch (e) {
+      return { error: e.message };
+    }
+  }
+  const r = envRun(env.id, setup.row.path, remoteSweepCommand(fix));
+  const done = r.out.match(/^sweep done: \d+ orphans, (\d+) stopped/m);
+  if (!done) return { error: `sweep did not run there: ${r.out.split('\n').slice(-3).join(' | ')}` };
+  return { orphans: r.out.split('\n').filter((l) => l.startsWith('orphan ')).map((l) => l.slice('orphan '.length)), stopped: Number(done[1]) };
 }
 
 export function nestPlan(rows, worktrees, root) {
@@ -303,7 +392,8 @@ function cmdNest(argv, asJson) {
   report({ run, applied: Boolean(opts['--apply']), counts, plan, fixes: opts['--apply'] ? [] : fixes }, asJson, lines.join('\n'));
 }
 
-function cmdDoctor(asJson) {
+function cmdDoctor(argv, asJson) {
+  const fix = argv.includes('--fix');
   const config = loadConfig();
   const project = projectId();
   const out = [];
@@ -319,6 +409,7 @@ function cmdDoctor(asJson) {
       entry.headroom = passes(h) ? 'ok' : h.out.split('\n').pop();
       entry.probes = {};
       for (const [name, command] of Object.entries(config.probes ?? {})) entry.probes[name] = (env.id === 'local' ? shell(command) : envRun(env.id, setup.row.path, command)).code === 0 ? 'pass' : 'fail';
+      entry.orphanServers = sweepOn(env, setup, fix, config);
     }
     out.push(entry);
   }
@@ -338,7 +429,10 @@ function main(argv) {
   if (verb === 'start') return cmdStart(rest, asJson);
   if (verb === 'hook') return cmdHook();
   if (verb === 'nest') return cmdNest(rest, asJson);
-  if (verb === 'doctor') return cmdDoctor(asJson);
+  if (verb === 'doctor') return cmdDoctor(rest, asJson);
+  if (verb === 'port') return cmdPort(rest, asJson);
+  if (verb === 'release') return cmdRelease(rest, asJson);
+  if (verb === 'sweep') return cmdSweep(rest, asJson);
   process.stdout.write(`${USAGE}\n`);
   if (verb && verb !== '--help') process.exitCode = 2;
 }

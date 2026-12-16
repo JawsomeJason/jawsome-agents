@@ -35,3 +35,7 @@ A bundle holds every commit no remote has, plus a snapshot commit of uncommitted
 ## Folders
 
 After worktrees go, their folders can remain holding only browser profiles, build caches and `node_modules`. A folder is deleted only when every file in it sits under a cache directory, and only when it sits beside Orca's worktrees. A folder anywhere else may belong to something Orca never knew about.
+
+## Servers
+
+`orca worktree rm` stops the terminals in a worktree but not a dev server that a worker started as a background job. That server keeps its port and its memory after the worktree is gone. `remove --apply` runs `orca-mode`'s `release` on each worktree just before it removes it, and refuses the removal when `release` fails, because a removal that leaves a server behind is the leak. The `sweep` step catches servers left by removals that did not go through this skill. It stops only node processes on the watched port range whose working directory no longer exists.

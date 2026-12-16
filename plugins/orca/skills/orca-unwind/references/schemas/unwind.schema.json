@@ -139,6 +139,17 @@
         "type": "string"
       }
     },
+    "serversStopped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "port",
+          "pid"
+        ]
+      }
+    },
     "freeBytesBefore": {
       "type": "number"
     },

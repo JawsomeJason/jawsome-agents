@@ -21,6 +21,14 @@
         "environments": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Environment name or id to a local command that reads its headroom." }
       }
     },
+    "ports": {
+      "type": "object",
+      "properties": {
+        "range": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "[low, high] ports a lease may use. Default [6100, 6199]." },
+        "watch": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "[low, high] ports sweep inspects, widened to cover range. Default [6000, 6199]." },
+        "commands": { "type": "array", "items": { "type": "string" }, "description": "Process names sweep may stop. Default [\"node\"]." }
+      }
+    },
     "probes": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Name to a command that exits 0 when a service answers on that environment." }
   }
 }

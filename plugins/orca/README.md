@@ -3,9 +3,12 @@
 `orca-mode` is the front door for every session inside an Orca workspace. It finds the session's role and enforces the orchestration rules through `skills/orca-mode/scripts/orca-mode.mjs`:
 
 - `start` places a primary worker on the first environment with headroom, remote ones first, nests it and checks its model pair and brief.
-- `hook` runs before each shell command and refuses a `worker-start` or `worker_done` that breaks a rule, naming the fix.
+- `hook` runs before each shell command and refuses a `worker-start`, a `worker_done` or a `worktree rm` that breaks a rule, naming the fix.
 - `nest` lists workers and helpers not nested under their parent, and `--apply` sets the parent through Orca.
-- `doctor` shows, per environment, headroom, whether the repo is set up and which probes pass.
+- `doctor` shows, per environment, headroom, whether the repo is set up, which probes pass and which dev servers outlived their worktree. `doctor --fix` stops those servers.
+- `port` leases a free dev-server port to a worktree and returns the same one on a rerun.
+- `release` stops the servers that listen in a worktree and frees its lease, before the worktree goes.
+- `sweep` lists, and with `--fix` stops, dev servers whose worktree is gone.
 
 `scripts/audit.mjs` scores a session transcript's worker starts against the same rules. [What it found](skills/orca-mode/references/findings.md).
 
@@ -17,7 +20,7 @@ Its script, `skills/orca-unwind/scripts/unwind.mjs`, does every step that needs 
 - `settle` stops idle workers and releases settled dispatches.
 - `sort` puts every worktree into safe, back up first or leave alone.
 - `prove-bundles` restores each bundle `remove` would make and compares it with the commit it saved.
-- `remove` backs up, removes through Orca, prunes and deletes cache-only folders.
+- `remove` backs up, stops the servers in each worktree, removes through Orca, prunes and deletes cache-only folders.
 
 ## Install
 
@@ -44,4 +47,4 @@ node --test 'plugins/orca/tests/*.test.mjs'
 
 `tests/evals/trigger-evals.json` holds the trigger evals: eight requests that must load the skill and eight near misses that must not. `tests/evals/evals.json` holds the task evals, each run against a fresh fixture with a fake `orca` first on `PATH`, so no run can reach the real Orca.
 
-`tests/orca-mode.test.mjs` covers the start rules, placement, nesting and the audit against `tests/fake-orca-mode.mjs`. `tests/replay.json` holds the 51 distinct `worker-start` calls the audit found in a real run, with names, paths and model IDs replaced. The tests replay them through the hook and the wrapper. `tests/evals/run-orca-mode-evals.mjs` runs `orca-mode-evals.json` and `orca-mode-trigger-evals.json` with and without the plugin, against a fake `orca` first on `PATH`.
+`tests/orca-mode.test.mjs` covers the start rules, placement, nesting and the audit against `tests/fake-orca-mode.mjs`. `tests/replay.json` holds the 51 distinct `worker-start` calls the audit found in a real run, with names, paths and model IDs replaced. The tests replay them through the hook and the wrapper. The port tests start real servers on ports 47100 to 47199 and need `lsof`; they skip without it. `tests/evals/run-orca-mode-evals.mjs` runs `orca-mode-evals.json` and `orca-mode-trigger-evals.json` with and without the plugin, against a fake `orca` first on `PATH`.

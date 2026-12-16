@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The port lease file, ports.json, which ports.mjs writes beside the model table (or where ORCA_MODE_PORTS points)",
+  "type": "object",
+  "description": "Real path of a worktree to its lease.",
+  "additionalProperties": {
+    "type": "object",
+    "required": ["port", "at"],
+    "properties": {
+      "port": { "type": "integer", "description": "The port leased to this worktree." },
+      "at": { "type": "string", "description": "ISO timestamp of the lease." }
+    }
+  }
+}
