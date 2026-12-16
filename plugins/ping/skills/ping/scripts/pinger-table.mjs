@@ -11,13 +11,16 @@ const HUMAN_STATES = new Set(['COMMENTED', 'APPROVED', 'CHANGES_REQUESTED']);
 export const QUERY = `query($o:String!,$r:String!,$n:Int!,$after:String){repository(owner:$o,name:$r){pullRequest(number:$n){
 number title createdAt isDraft state mergedAt closedAt baseRefName headRefName author{__typename login}
 commits(last:40){totalCount nodes{commit{oid committedDate checkSuites(first:15){totalCount nodes{checkRuns(first:50){totalCount nodes{name status conclusion startedAt completedAt}}}}}}}
-timelineItems(first:100,after:$after,itemTypes:[READY_FOR_REVIEW_EVENT,CONVERT_TO_DRAFT_EVENT,PULL_REQUEST_REVIEW,REVIEW_DISMISSED_EVENT,PULL_REQUEST_COMMIT,HEAD_REF_FORCE_PUSHED_EVENT,MERGED_EVENT,CLOSED_EVENT,REOPENED_EVENT]){
+timelineItems(first:100,after:$after,itemTypes:[READY_FOR_REVIEW_EVENT,CONVERT_TO_DRAFT_EVENT,PULL_REQUEST_REVIEW,REVIEW_DISMISSED_EVENT,PULL_REQUEST_COMMIT,HEAD_REF_FORCE_PUSHED_EVENT,MERGED_EVENT,CLOSED_EVENT,REOPENED_EVENT,REVIEW_REQUESTED_EVENT,REVIEW_REQUEST_REMOVED_EVENT]){
 pageInfo{hasNextPage endCursor}
 nodes{__typename ... on ReadyForReviewEvent{createdAt} ... on ConvertToDraftEvent{createdAt} ... on HeadRefForcePushedEvent{createdAt}
 ... on MergedEvent{createdAt} ... on ClosedEvent{createdAt} ... on ReopenedEvent{createdAt}
 ... on PullRequestReview{submittedAt state author{__typename login}}
 ... on ReviewDismissedEvent{createdAt previousReviewState review{author{login}}}
-... on PullRequestCommit{commit{oid committedDate}}}}}}}`;
+... on ReviewRequestedEvent{createdAt requestedReviewer{__typename ... on User{login} ... on Team{slug}}}
+... on ReviewRequestRemovedEvent{createdAt requestedReviewer{__typename ... on User{login} ... on Team{slug}}}
+... on PullRequestCommit{commit{oid committedDate}}}}
+reviewThreads(first:100){nodes{isResolved comments(first:50){nodes{createdAt author{login}}}}}}}}`;
 
 export const readJsonl = (path) =>
   readFileSync(path, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
@@ -64,6 +67,12 @@ export function normalize(raw) {
       case 'MergedEvent': events.push({ t: Date.parse(n.createdAt), type: 'merged' }); break;
       case 'ClosedEvent': events.push({ t: Date.parse(n.createdAt), type: 'closed' }); break;
       case 'ReopenedEvent': events.push({ t: Date.parse(n.createdAt), type: 'reopened' }); break;
+      case 'ReviewRequestedEvent':
+      case 'ReviewRequestRemovedEvent': {
+        const who = n.requestedReviewer;
+        if (who) events.push({ t: Date.parse(n.createdAt), type: n.__typename === 'ReviewRequestedEvent' ? 'requested' : 'unrequested', login: who.login, slug: who.slug });
+        break;
+      }
     }
   }
   events.sort((a, b) => a.t - b.t);
@@ -77,6 +86,7 @@ export function normalize(raw) {
     number: pr.number, title: pr.title, author: pr.author?.login ?? 'ghost', createdAt: Date.parse(pr.createdAt),
     base: pr.baseRefName, head: pr.headRefName,
     state: pr.state, events, commits,
+    threads: (pr.reviewThreads?.nodes ?? []).map((th) => ({ resolved: th.isResolved, comments: th.comments.nodes.map((c) => ({ t: Date.parse(c.createdAt), login: c.author?.login })) })),
   };
 }
 
@@ -89,7 +99,7 @@ export function draftAt(pr, t) {
 
 export function checksAt(pr, t, required) {
   const head = pr.commits.filter((c) => c.t <= t).pop();
-  if (!head || head.truncated) return { green: null, state: 'unknown', failing: [], pending: [] };
+  if (!head || head.truncated) return { green: null, state: 'unknown', failing: [], pending: [], usedRequired: false };
   const byName = new Map();
   for (const r of head.runs) {
     const at = r.startedAt ? Date.parse(r.startedAt) : Infinity;
@@ -106,7 +116,7 @@ export function checksAt(pr, t, required) {
   const failing = used.filter((r) => done(r) && bad(r)).map((r) => r.name);
   const pending = [...used.filter((r) => !done(r)).map((r) => r.name), ...notStarted];
   const state = !used.length ? 'unknown' : failing.length ? 'failing' : pending.length ? 'pending' : 'green';
-  return { green: used.length ? state === 'green' : null, state, failing, pending };
+  return { green: used.length ? state === 'green' : null, state, failing, pending, usedRequired: requiredRuns.length > 0 };
 }
 
 const humanReviews = (pr) => pr.events.filter((e) => e.type === 'review' && !e.bot && e.login !== pr.author && HUMAN_STATES.has(e.state));
@@ -285,6 +295,7 @@ export function fetchPr(ref, ghDir, run = (args) => execFileSync('gh', args, { e
 
 function main(argv) {
   const opt = (k, d) => { const i = argv.indexOf(k); return i < 0 ? d : argv[i + 1]; };
+  if (argv.includes('--fetch-one')) { mkdirSync(opt('--gh'), { recursive: true }); console.log(fetchPr(opt('--fetch-one'), opt('--gh'))); return; }
   const asksPath = opt('--asks'); const threadsPath = opt('--threads'); const ghDir = opt('--gh'); const out = opt('--out');
   if (!asksPath || !ghDir || !out) { console.error('usage: pinger-table.mjs --asks asks.jsonl [--threads threads.jsonl] --gh dir --out dir [--repo-dir dir] [--config file] [--repos a/b,c/d] [--fetch [--refresh]]'); process.exit(2); }
   const config = opt('--config') ? JSON.parse(readFileSync(opt('--config'), 'utf8')) : {};

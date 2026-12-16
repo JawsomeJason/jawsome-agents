@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pinger replay",
+  "description": "Output of scripts/pinger-replay.mjs: replay.json, replay-user-asks.csv and replay-script-only.csv.",
+  "type": "object",
+  "required": ["summary", "userRows", "extras"],
+  "properties": {
+    "summary": {
+      "type": "object",
+      "description": "Counts: moments (ask messages replayed), userAsks (ask and pull request pairs), userSentByOutcome, scriptSendsKind, skipReasons, notInPlanReasons, holdReasons, scriptOnlyEpisodes, scriptOnlyRaw, scriptOnlyByKind, scriptOnlyHeld, scriptOnlyAskedLater, scriptOnlyNeverAsked, medianLagH, scriptOnlyFinal, errors."
+    },
+    "userRows": {
+      "type": "array",
+      "description": "One row per pull request in a message the user sent. Also the rows of replay-user-asks.csv.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ask_ts": { "type": "string", "description": "Chat timestamp of the user's message" },
+          "ask_time": { "type": "string", "description": "Local time of the message" },
+          "pr": { "type": "string", "description": "owner/repo#number" },
+          "user_ask_index": { "type": "integer", "description": "1 for the first message that names this pull request" },
+          "in_thread": { "type": "boolean", "description": "The user sent it as a reply in a thread" },
+          "plan_thread": { "type": ["boolean", "string"], "description": "For a send, whether the plan would put it in a thread" },
+          "predates_record": { "type": "boolean", "description": "The pull request was opened before the saved record began, so its earlier asks may be missing" },
+          "scripted": { "type": "boolean" },
+          "outcome": { "enum": ["script sends", "script holds", "script replies", "script skips", "not in plan"] },
+          "reason": { "type": "string", "description": "For a send, post or reping. For a hold or skip, the reason in the plan. For not in plan, why the pull request was outside the run." },
+          "error": { "type": "string", "description": "The plan could not be built at this moment" }
+        }
+      }
+    },
+    "extras": {
+      "type": "array",
+      "description": "Messages the script would have sent that the user did not, one per pull request until the user asked for it. Also the rows of replay-script-only.csv.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pr": { "type": "string" },
+          "at": { "type": "string", "description": "Local time of the first moment the script would send it" },
+          "kind": { "enum": ["post", "reping"] },
+          "held": { "type": "boolean", "description": "The plan held it because the moment was outside working hours" },
+          "message": { "type": "string", "description": "The text the plan carried" },
+          "predatesRecord": { "type": "boolean", "description": "Opened before the saved record began. Left out of the summary counts." },
+          "askedLater": { "type": "boolean", "description": "The user asked for this pull request in a later message" },
+          "lag_h": { "type": ["number", "null"], "description": "Hours from the script's first send to the user's ask" },
+          "final": { "enum": ["merged", "closed", "open"], "description": "State after the moment" },
+          "human_approval_min": { "type": ["number", "null"], "description": "Minutes from the moment to the first human approval" }
+        }
+      }
+    }
+  }
+}
