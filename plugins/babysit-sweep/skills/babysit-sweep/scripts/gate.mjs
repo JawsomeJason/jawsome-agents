@@ -24,7 +24,7 @@ function main(argv) {
   const dir = at('--dir') ?? defaultStateDir();
   if (!config.repos?.length) throw new Error('no repos: list "repos" in the config');
   mkdirSync(dir, { recursive: true });
-  const snapshot = triageSnapshot(sweep({ repos: config.repos, author: config.author, config }), { config, cacheDir: join(dir, 'logs') });
+  const snapshot = triageSnapshot(sweep({ repos: config.repos, author: config.author, drafts: Boolean(config.drafts), config }), { config, cacheDir: join(dir, 'logs') });
   const { code, actions, owner } = gate(snapshot, { ledger: readLedger(join(dir, 'ledger.jsonl')), config, previousOwner: readJson(join(dir, 'owner.json'), []) });
   // The run that follows reads these instead of sweeping again.
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify(snapshot, null, 2));

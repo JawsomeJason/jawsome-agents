@@ -147,8 +147,9 @@ export function decide(rows, ledger = [], config = {}) {
 
     // Rule 8: what only the owner or a reviewer can move.
     if (!actions.some((a) => a.pr === pr)) {
-      const waiting = counted.some((c) => c.bucket !== 'pass');
-      if (!row.draft && ['REVIEW_REQUIRED', 'CHANGES_REQUESTED'].includes(row.reviewDecision)) add('review', 'waits on a reviewer');
+      const waiting = !counted.length || counted.some((c) => c.bucket !== 'pass');
+      if (row.draft && !waiting) add('ready-or-merge', 'a green draft; mark it ready when you want review');
+      else if (!row.draft && ['REVIEW_REQUIRED', 'CHANGES_REQUESTED'].includes(row.reviewDecision)) add('review', 'waits on a reviewer');
       else if (['BLOCKED', 'UNKNOWN'].includes(row.mergeStateStatus) || row.mergeable === 'UNKNOWN') {
         if (!waiting) add('host-blocked', 'the host blocks it for a reason the sweep cannot name');
       } else if (approved && !waiting) add('ready-or-merge', row.draft ? 'approved and green; mark it ready' : 'approved and green');
@@ -159,6 +160,7 @@ export function decide(rows, ledger = [], config = {}) {
   return actions.flatMap((a) => {
     if (a.lane === 'owner') return [a];
     if (results.get(a.key) === 'done') return [];
+    if (a.lane === 'model' && results.get(a.key) === 'failed') return [{ ...a, lane: 'owner', kind: 'stuck', why: `${a.kind} failed at this head; it needs a person or a new commit`, key: keyOf(a.pr, a.headSha, 'stuck', a.fingerprint) }];
     if (!ROUNDED.has(a.kind)) return [a];
     const series = `${a.pr}:${a.kind}${a.fingerprint ? `:${a.fingerprint}` : ''}`;
     const heads = new Set(ledger.filter((e) => ['done', 'failed'].includes(e.result) && `${e.pr}:${e.kind}${e.fingerprint ? `:${e.fingerprint}` : ''}` === series).map((e) => e.headSha));

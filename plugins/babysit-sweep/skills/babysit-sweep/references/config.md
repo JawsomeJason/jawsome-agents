@@ -6,6 +6,7 @@ Copy [config.example.json](config.example.json) to `~/.config/jawsome/babysit-sw
 | --- | --- | --- |
 | `repos` | `owner/name` of every repository the sweep reads. `--repo` replaces it. | none |
 | `author` | Whose pull requests to read, as the code host's search takes it. | `@me` |
+| `drafts` | `true` makes the hourly gate read drafts too. A draft's red checks and threads are worked like any other; its conflicts are listed for the owner. | `false` |
 | `checks` | `all` counts every check as red or waiting; `required` counts only the ones the host requires to merge. | `all` |
 | `ignoreChecks` | Check names that never count. One of them failing or pending gives an `accept-visual` row for the owner. | none |
 | `signatures` | A list of `{ "match", "cause", "remedy", "action"? }`. `match` is a regular expression tested against each log line; the first that matches is attached to the check. `action` is `rerun-failed` or `update-branch`, which a script then runs once per head. | none |

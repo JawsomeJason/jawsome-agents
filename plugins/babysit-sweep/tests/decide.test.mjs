@@ -119,3 +119,20 @@ test("gate wakes the run for work or a changed owner list, and lets it sleep oth
   assert.deepEqual(gate(quiet).owner, ["example-org/web#1:review"]);
   assert.equal(gate({ prs: [pr(1, { verdict: "behind", mergeStateStatus: "BEHIND" })] }, { previousOwner: [] }).code, 0);
 });
+
+test("a green draft waits on its owner to mark it ready", () => {
+  assert.deepEqual(decide([pr(70, { draft: true })]).map((a) => [a.kind, a.lane]), [["ready-or-merge", "owner"]]);
+});
+
+test("a model action that failed at this head goes to the owner until the head moves", () => {
+  const failing = pr(71, { verdict: "ci-failing", checks: [red("build")] });
+  const [first] = decide([failing]);
+  assert.equal(first.kind, "fix-ci");
+  const ledger = [done(first.key, "failed")];
+  assert.deepEqual(decide([failing], ledger).map((a) => a.kind), ["stuck"]);
+  assert.deepEqual(decide([{ ...failing, headSha: "newhead" }], ledger).map((a) => a.kind), ["fix-ci"]);
+});
+
+test("a pull request with no checks at all is never called green", () => {
+  assert.deepEqual(decide([pr(72, { draft: true, checks: [], mergeable: "UNKNOWN", verdict: "unknown" })]), []);
+});

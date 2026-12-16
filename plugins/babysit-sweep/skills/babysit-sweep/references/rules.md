@@ -85,3 +85,7 @@ A fix that does not hold, tried at `maxRounds` different heads, is `stuck` and g
 ## Corrections
 
 A correction the user gives in one run is lost to the next unless it is written down, so each is appended verbatim and dated to `corrections.md` beside the ledger. When asked to reflect or correct, the ledger and that file are the evidence, and a lesson lands as a test, signature or script change before prose, because a check runs every time and a sentence is followed some of the time.
+
+## One run per check name
+
+A host lists every run of a check on a commit, so a run cancelled when a newer one replaced it sits beside the newer one that passed. Counting both reports a green pull request as failing. The sweep keeps, for each check name, only the run that started last, which is what the host's own checks view shows.

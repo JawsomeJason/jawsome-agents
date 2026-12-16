@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { PAGE, parseRef, sweep, verdictOf } from "../skills/babysit-sweep/scripts/sweep.mjs";
+import { PAGE, lastRunPerName, parseRef, sweep, verdictOf } from "../skills/babysit-sweep/scripts/sweep.mjs";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/search.json", import.meta.url), "utf8")).data.search;
 const REPOS = ["example-org/web"];
@@ -169,4 +169,16 @@ test("each unresolved thread carries whether it is outdated and who spoke first 
   assert.equal(row.author, "me");
   assert.equal(row.headSha, "abc");
   assert.deepEqual(row.threads, [{ path: "a.js", outdated: true, firstAuthor: "bot", firstIsBot: true, lastAuthor: "me" }]);
+});
+
+test("a check that ran twice counts once, by the run that started last", () => {
+  const runs = [
+    { name: "build", bucket: "fail", required: true, url: "old", at: "2000-01-01T00:00:01Z" },
+    { name: "build", bucket: "pass", required: true, url: "new", at: "2000-01-01T00:00:05Z" },
+    { name: "lint", bucket: "pass", required: false, url: null, at: "" },
+  ];
+  assert.deepEqual(lastRunPerName(runs), [
+    { name: "build", bucket: "pass", required: true, url: "new" },
+    { name: "lint", bucket: "pass", required: false, url: null },
+  ]);
 });

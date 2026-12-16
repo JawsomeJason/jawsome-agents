@@ -97,14 +97,20 @@ const bucketOf = (c) => {
   return ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(c.conclusion) ? 'pass' : 'fail';
 };
 
+export function lastRunPerName(checks) {
+  const last = new Map();
+  for (const c of checks) if (!last.has(c.name) || c.at >= last.get(c.name).at) last.set(c.name, c);
+  return [...last.values()].map(({ at, ...check }) => check);
+}
+
 function fillChecks(items, client) {
   const field = (t) => {
     const req = `isRequired(pullRequestId:${J(t.item.n.id)})`;
-    return `commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100${after(t)}){pageInfo{hasNextPage endCursor} nodes{__typename ... on CheckRun{name status conclusion detailsUrl ${req}} ... on StatusContext{context state targetUrl ${req}}}}}}}}`;
+    return `commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100${after(t)}){pageInfo{hasNextPage endCursor} nodes{__typename ... on CheckRun{name status conclusion detailsUrl startedAt ${req}} ... on StatusContext{context state targetUrl createdAt ${req}}}}}}}}`;
   };
   drain(client, items, field, (item, node) => {
     const contexts = node?.commits.nodes[0]?.commit.statusCheckRollup?.contexts;
-    for (const c of nodes(contexts)) item.checks.push({ name: c.name ?? c.context, bucket: bucketOf(c), required: Boolean(c.isRequired), url: c.detailsUrl ?? c.targetUrl ?? null });
+    for (const c of nodes(contexts)) item.checks.push({ name: c.name ?? c.context, bucket: bucketOf(c), required: Boolean(c.isRequired), url: c.detailsUrl ?? c.targetUrl ?? null, at: c.startedAt ?? c.createdAt ?? '' });
     return contexts?.pageInfo;
   });
 }
@@ -148,7 +154,7 @@ function fillThreadBodies(items, client) {
 export function verdictOf(row) {
   if (row.mergeable === 'CONFLICTING' || row.mergeStateStatus === 'DIRTY') return 'conflict';
   if (row.mergeStateStatus === 'BEHIND') return 'behind';
-  if (row.held) return 'ci-held';
+  if (row.held && row.mergeable === 'MERGEABLE') return 'ci-held';
   if (row.unresolvedThreads > 0 || row.reviewDecision === 'CHANGES_REQUESTED') return 'comments';
   if (row.failingChecks.length) return 'ci-failing';
   if (row.pendingChecks > 0) return 'ci-pending';
@@ -198,6 +204,7 @@ export function sweep({ repos = [], refs, drafts = false, drill = false, author 
   const found = refs ? fetchRefs(refs, client) : searchOpen({ repos, drafts, author }, client);
   const items = found.map((n) => ({ n, checks: [], extraThreads: [] }));
   fillChecks(items, client);
+  for (const i of items) i.checks = lastRunPerName(i.checks);
   fillThreadOverflow(items, client);
   for (const i of items) i.row = toRow(i.n, i.checks, i.extraThreads, config);
   markHeld(items.map((i) => i.row));
