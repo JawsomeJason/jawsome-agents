@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 
 export const LEASES_PATH = process.env.ORCA_MODE_PORTS || join(homedir(), '.config', 'orca-mode', 'ports.json');
 
@@ -35,6 +35,14 @@ function lsof(args) {
   return r.stdout;
 }
 
+function procCwd(pid) {
+  try {
+    return readlinkSync(`/proc/${pid}/cwd`).replace(/ \(deleted\)$/, '');
+  } catch {
+    return null;
+  }
+}
+
 export function listeners() {
   const rows = [];
   let pid = null;
@@ -56,7 +64,7 @@ export function listeners() {
     if (line[0] === 'p') at = Number(line.slice(1));
     else if (line[0] === 'n' && at) cwds.set(at, line.slice(1).replace(/ \(deleted\)$/, ''));
   }
-  for (const r of rows) r.cwd = cwds.get(r.pid) ?? null;
+  for (const r of rows) r.cwd = procCwd(r.pid) ?? cwds.get(r.pid) ?? null;
   return rows;
 }
 
@@ -178,9 +186,15 @@ export function releaseWorktrees(paths) {
   return { stopped, freed };
 }
 
+function isCommand(row, commands) {
+  if (commands.includes(row.command)) return true;
+  const args = spawnSync('ps', ['-p', String(row.pid), '-o', 'args='], { encoding: 'utf8' }).stdout.trim();
+  return commands.includes(basename(args.split(' ')[0]));
+}
+
 export function findOrphans(config) {
   const { watch, commands } = portSettings(config);
-  return listeners().filter((l) => l.port >= watch[0] && l.port <= watch[1] && commands.includes(l.command) && l.cwd && !existsSync(l.cwd));
+  return listeners().filter((l) => l.port >= watch[0] && l.port <= watch[1] && l.cwd && !existsSync(l.cwd) && isCommand(l, commands));
 }
 
 export function sweepOrphans(config, fix) {
