@@ -10,7 +10,7 @@ A review ask posted by hand drifts in format, lands outside its thread and pings
 
 Threading: a pull request replies in an existing thread only when it, or a pull request in its stack, is already linked there. Any other ask is a new top-level post, even on a day with earlier asks.
 
-Grouping: a channel with a `layouts` entry gets one post per approval group, decided by the changed files and the CODEOWNERS and code owner requirement of the pull request's own base branch, with a closing line that asks the owning team. Other channels keep the plain post. [Layouts](references/config.md#layouts).
+Grouping: a channel with a `layouts` entry gets one post per review group, decided by the pull request's pending team review requests. A pull request that needs the last group's team goes in that group, and its post carries a `Needs` mention of that team. A pull request with no pending request and an approval from the Cursor bot is skipped. Other channels keep the plain post and its SME line. [Layouts](references/config.md#layouts), [the post format](references/rules.md#post-format).
 
 Set up once: copy [config.example.json](references/config.example.json) to a private path outside any repo and fill it in. [Every key](references/config.md).
 
