@@ -156,6 +156,9 @@ test('a refused removal keeps its backup, and a rerun writes a second one beside
 
 test('remove --apply stops a server running in a worktree before it removes the worktree', { skip: spawnSync('lsof', ['-v']).error ? 'lsof is not installed' : false }, async () => {
   const fx = buildFixture();
+  const table = join(fx.root, 'models.json');
+  writeFileSync(table, JSON.stringify({ ports: { range: [47100, 47199], watch: [47000, 47199] } }));
+  fx.env.ORCA_MODE_CONFIG = table;
   const started = spawnSync('sh', ['-c', `node -e "require('http').createServer().listen(47190)" >/dev/null 2>&1 & echo $!`], { cwd: fx.paths.rebased, encoding: 'utf8' });
   const pid = Number(started.stdout);
   await new Promise((ok) => setTimeout(ok, 500));

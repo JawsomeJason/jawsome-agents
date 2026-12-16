@@ -186,9 +186,16 @@ function stop(rows) {
   return rows.filter((r) => pids.includes(r.pid));
 }
 
-export function releaseWorktrees(paths) {
+// Only ports in ports.watch count as dev servers; agents and their tools listen on other ports in the same worktree.
+export function runningIn(paths, config) {
   const roots = rootsOf(paths);
-  const stopped = stop(listeners().filter((l) => l.cwd && roots.some((r) => belongsTo(l.cwd, r))));
+  const { watch } = portSettings(config);
+  return notMine(listeners()).filter((l) => l.port >= watch[0] && l.port <= watch[1] && l.cwd && roots.some((r) => belongsTo(l.cwd, r)));
+}
+
+export function releaseWorktrees(paths, config) {
+  const roots = rootsOf(paths);
+  const stopped = stop(runningIn(paths, config));
   const freed = !existsSync(LEASES_PATH)
     ? []
     : withLock(() => {
@@ -217,9 +224,4 @@ export function sweepOrphans(config, fix) {
   const stopped = fix ? stop(orphans) : [];
   if (fix && existsSync(LEASES_PATH)) withLock(() => writeLeases(withoutGone(readLeases())));
   return { orphans, stopped };
-}
-
-export function runningIn(paths) {
-  const roots = rootsOf(paths);
-  return notMine(listeners()).filter((l) => l.cwd && roots.some((r) => belongsTo(l.cwd, r)));
 }
