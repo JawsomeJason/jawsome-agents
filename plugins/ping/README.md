@@ -22,4 +22,4 @@ Ask to ping or post review asks and it posts them. Ask to preview, or pass `--dr
 node --test 'plugins/ping/tests/*.test.mjs'
 ```
 
-The decision functions are pure and exported from `scripts/ping.mjs`. Only `fetchPr` calls `gh`.
+The decision functions are pure and exported from `scripts/ping.mjs`. Only `ghClient` calls `gh`, and a run reads every pull request in a constant number of calls, plus one per pull request with a renamed file.
