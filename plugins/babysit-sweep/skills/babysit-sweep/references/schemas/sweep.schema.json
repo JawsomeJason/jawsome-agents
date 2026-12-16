@@ -4,57 +4,232 @@
   "type": "object",
   "required": ["calls", "verdicts", "prs"],
   "properties": {
-    "calls": { "type": "integer", "description": "requests the sweep made to the code host" },
+    "calls": {
+      "type": "integer",
+      "description": "requests the sweep made to the code host"
+    },
     "verdicts": {
       "type": "object",
       "description": "verdict name to the number of pull requests with it",
-      "additionalProperties": { "type": "integer" }
+      "additionalProperties": {
+        "type": "integer"
+      }
     },
     "prs": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["repo", "number", "title", "url", "draft", "branch", "base", "stackParent", "reviewDecision", "mergeStateStatus", "mergeable", "failingChecks", "pendingChecks", "unresolvedThreads", "verdict"],
+        "required": [
+          "repo",
+          "number",
+          "title",
+          "url",
+          "draft",
+          "author",
+          "branch",
+          "base",
+          "headSha",
+          "stackParent",
+          "reviewDecision",
+          "mergeStateStatus",
+          "mergeable",
+          "checks",
+          "threads",
+          "failingChecks",
+          "pendingChecks",
+          "unresolvedThreads",
+          "verdict"
+        ],
         "properties": {
-          "repo": { "type": "string", "description": "owner/name" },
-          "number": { "type": "integer" },
-          "title": { "type": "string" },
-          "url": { "type": "string" },
-          "draft": { "type": "boolean" },
-          "branch": { "type": "string", "description": "head branch" },
-          "base": { "type": "string", "description": "base branch" },
-          "stackParent": { "type": ["integer", "null"], "description": "number of the open pull request whose head branch is this one's base, or null" },
-          "reviewDecision": { "type": ["string", "null"], "description": "APPROVED, CHANGES_REQUESTED, REVIEW_REQUIRED or null when no review is required" },
-          "mergeStateStatus": { "type": "string", "description": "the host's value, such as CLEAN, DIRTY, BEHIND or BLOCKED" },
-          "mergeable": { "type": "string", "description": "MERGEABLE, CONFLICTING or UNKNOWN" },
+          "repo": {
+            "type": "string",
+            "description": "owner/name"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "author": {
+            "type": ["string", "null"],
+            "description": "login of the pull request's author"
+          },
+          "branch": {
+            "type": "string",
+            "description": "head branch"
+          },
+          "base": {
+            "type": "string",
+            "description": "base branch"
+          },
+          "headSha": {
+            "type": "string",
+            "description": "the head commit the checks and every action belong to"
+          },
+          "stackParent": {
+            "type": ["integer", "null"],
+            "description": "number of the open pull request whose head branch is this one's base, or null"
+          },
+          "reviewDecision": {
+            "type": ["string", "null"],
+            "description": "APPROVED, CHANGES_REQUESTED, REVIEW_REQUIRED or null when no review is required"
+          },
+          "mergeStateStatus": {
+            "type": "string",
+            "description": "the host's value, such as CLEAN, DIRTY, BEHIND or BLOCKED"
+          },
+          "mergeable": {
+            "type": "string",
+            "description": "MERGEABLE, CONFLICTING or UNKNOWN"
+          },
           "failingChecks": {
             "type": "array",
-            "description": "required checks that finished without success",
+            "description": "failing checks the config counts (checks, ignoreChecks); kept for readers of 0.1.0",
             "items": {
               "type": "object",
               "required": ["name", "url"],
-              "properties": { "name": { "type": "string" }, "url": { "type": ["string", "null"] } }
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": ["string", "null"]
+                }
+              }
             }
           },
-          "pendingChecks": { "type": "integer", "description": "required checks still queued or running" },
-          "unresolvedThreads": { "type": "integer" },
+          "pendingChecks": {
+            "type": "integer",
+            "description": "counted checks still queued or running"
+          },
+          "unresolvedThreads": {
+            "type": "integer"
+          },
           "verdict": {
-            "enum": ["conflict", "behind", "comments", "ci-failing", "ci-pending", "waiting-review", "unknown", "clean"],
-            "description": "the first that applies, in that order"
+            "enum": [
+              "conflict",
+              "behind",
+              "ci-held",
+              "comments",
+              "ci-failing",
+              "ci-pending",
+              "waiting-review",
+              "unknown",
+              "clean"
+            ],
+            "description": "the first that applies, in that order; ci-held is a head with no checks while the repository's other pull requests have them"
           },
           "threads": {
             "type": "array",
-            "description": "only with --drill, and only on a pull request with unresolved threads",
+            "description": "unresolved threads; --drill adds line and comments",
             "items": {
               "type": "object",
+              "required": [
+                "path",
+                "outdated",
+                "firstAuthor",
+                "firstIsBot",
+                "lastAuthor"
+              ],
               "properties": {
-                "path": { "type": ["string", "null"] },
-                "line": { "type": ["integer", "null"] },
+                "path": {
+                  "type": ["string", "null"]
+                },
+                "outdated": {
+                  "type": "boolean",
+                  "description": "the lines it was left on changed since"
+                },
+                "firstAuthor": {
+                  "type": ["string", "null"]
+                },
+                "firstIsBot": {
+                  "type": "boolean"
+                },
+                "lastAuthor": {
+                  "type": ["string", "null"],
+                  "description": "who spoke last; the author speaking last means answered"
+                },
+                "line": {
+                  "type": ["integer", "null"]
+                },
                 "comments": {
                   "type": "array",
-                  "items": { "type": "object", "properties": { "author": { "type": ["string", "null"] }, "body": { "type": "string" } } }
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "author": {
+                        "type": ["string", "null"]
+                      },
+                      "body": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
+            }
+          },
+          "checks": {
+            "type": "array",
+            "description": "every check on the head commit; triage.mjs adds fingerprint, errors and signature to failing counted ones",
+            "items": {
+              "$ref": "#/$defs/check"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "required": ["name", "bucket", "required", "url"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "bucket": {
+          "enum": ["pass", "fail", "pending"]
+        },
+        "required": {
+          "type": "boolean",
+          "description": "the host requires it to merge"
+        },
+        "url": {
+          "type": ["string", "null"]
+        },
+        "fingerprint": {
+          "type": "string",
+          "description": "short hash of the first real error line, normalised; equal across pull requests means one cause"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "signature": {
+          "type": "object",
+          "required": ["match", "cause", "remedy"],
+          "properties": {
+            "match": {
+              "type": "string"
+            },
+            "cause": {
+              "type": "string"
+            },
+            "remedy": {
+              "type": "string"
+            },
+            "action": {
+              "enum": ["rerun-failed", "update-branch"]
             }
           }
         }

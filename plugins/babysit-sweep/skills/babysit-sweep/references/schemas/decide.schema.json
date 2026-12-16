@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "babysit-sweep actions",
+  "description": "decide.mjs prints this; parents come before children",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["pr", "headSha", "lane", "kind", "why", "key"],
+    "properties": {
+      "pr": {
+        "type": "string",
+        "description": "owner/name#number"
+      },
+      "headSha": {
+        "type": "string"
+      },
+      "lane": {
+        "enum": ["script", "model", "owner"],
+        "description": "script: act.mjs runs it; model: a babysit run; owner: only the user"
+      },
+      "kind": {
+        "enum": [
+          "update-branch",
+          "rerun-held",
+          "rerun-failed",
+          "approve-expected",
+          "restack",
+          "resolve-conflict",
+          "fix-ci",
+          "fix-upstream",
+          "answer-threads",
+          "review",
+          "accept-visual",
+          "ready-or-merge",
+          "draft-conflict",
+          "stuck",
+          "held-by-upstream",
+          "host-blocked"
+        ]
+      },
+      "why": {
+        "type": "string"
+      },
+      "key": {
+        "type": "string",
+        "description": "<pr>@<headSha>:<kind>[:<fingerprint>]; the ledger dedupes on it"
+      },
+      "checks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "urls": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "links of those checks, for reruns and logs"
+      },
+      "fingerprint": {
+        "type": "string"
+      }
+    }
+  }
+}

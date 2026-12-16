@@ -1,8 +1,8 @@
 # babysit-sweep
 
-Reads every open pull request of the user in a few batched calls, gives each a verdict, and runs the babysit skill only on the pull requests that need work. A sweep of twelve pull requests costs three calls where babysitting each one costs about seventy-two per poll.
+Keeps the user's open pull requests free of red checks and unanswered review threads without merging, marking ready or pinging. A sweep of twelve pull requests costs a few calls where babysitting each one costs about seventy-two per poll.
 
-The script never changes a pull request. It reads, prints JSON and exits. The agent decides what to run from the verdicts.
+The work runs as a pipeline. `sweep.mjs` reads every open pull request in batched calls. `triage.mjs` reads each failing job's log once and fingerprints its first error. `decide.mjs` is pure: from the snapshot, the ledger and the config it returns each pull request's next action in a script, model or owner lane. `act.mjs` runs the script lane and appends to the ledger. `table.mjs` writes the table of what each pull request waits on. `gate.mjs` runs sweep, triage and decide and exits 0 only when there is work, so an hourly schedule starts a model only then. `replay.mjs` runs decide over recorded snapshots.
 
 ## Install
 
@@ -22,4 +22,4 @@ Ask `/babysit-sweep`, "babysit my open PRs" or "watch my PRs". Name pull request
 node --test 'plugins/babysit-sweep/tests/*.test.mjs'
 ```
 
-The tests inject a fake client, so they run the whole sweep on a fixture. Only `ghClient` calls `gh`. A sweep reads every pull request in two calls per page of 25, plus one when a pull request's base is not the default branch.
+The tests inject a fake client and a fake `gh`, so they run the whole pipeline on fixtures. `decide.test.mjs` holds one golden snapshot per rule in `references/rules.md`. A sweep reads every pull request in two calls per page of 25, plus one when a pull request's base is not the default branch.

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { splitChecks } from './decide.mjs';
 
 export const PAGE = Math.max(1, Number.parseInt(process.env.SWEEP_PAGE ?? '', 10) || 25);
 
@@ -27,9 +28,10 @@ const J = JSON.stringify;
 const nodes = (conn) => conn?.nodes ?? [];
 const split = (repo) => repo.split('/');
 
-const PR_FIELDS = `id number title url isDraft headRefName baseRefName mergeable mergeStateStatus reviewDecision
+const THREAD = 'isResolved isOutdated path first:comments(first:1){nodes{author{login __typename}}} last:comments(last:1){nodes{author{login}}}';
+const PR_FIELDS = `id number title url isDraft headRefName headRefOid baseRefName mergeable mergeStateStatus reviewDecision author{login}
   repository{nameWithOwner defaultBranchRef{name}}
-  reviewThreads(first:100){pageInfo{hasNextPage endCursor} nodes{isResolved}}`;
+  reviewThreads(first:100){pageInfo{hasNextPage endCursor} nodes{${THREAD}}}`;
 
 const SEARCH = `query($q:String!,$after:String){search(query:$q,type:ISSUE,first:${PAGE},after:$after){pageInfo{hasNextPage endCursor} nodes{... on PullRequest{${PR_FIELDS}}}}}`;
 
@@ -95,20 +97,26 @@ const bucketOf = (c) => {
   return ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(c.conclusion) ? 'pass' : 'fail';
 };
 
+export function lastRunPerName(checks) {
+  const last = new Map();
+  for (const c of checks) if (!last.has(c.name) || c.at >= last.get(c.name).at) last.set(c.name, c);
+  return [...last.values()].map(({ at, ...check }) => check);
+}
+
 function fillChecks(items, client) {
   const field = (t) => {
     const req = `isRequired(pullRequestId:${J(t.item.n.id)})`;
-    return `commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100${after(t)}){pageInfo{hasNextPage endCursor} nodes{__typename ... on CheckRun{name status conclusion detailsUrl ${req}} ... on StatusContext{context state targetUrl ${req}}}}}}}}`;
+    return `commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100${after(t)}){pageInfo{hasNextPage endCursor} nodes{__typename ... on CheckRun{name status conclusion detailsUrl startedAt ${req}} ... on StatusContext{context state targetUrl createdAt ${req}}}}}}}}`;
   };
   drain(client, items, field, (item, node) => {
     const contexts = node?.commits.nodes[0]?.commit.statusCheckRollup?.contexts;
-    for (const c of nodes(contexts).filter((x) => x.isRequired)) item.checks.push({ name: c.name ?? c.context, bucket: bucketOf(c), url: c.detailsUrl ?? c.targetUrl ?? null });
+    for (const c of nodes(contexts)) item.checks.push({ name: c.name ?? c.context, bucket: bucketOf(c), required: Boolean(c.isRequired), url: c.detailsUrl ?? c.targetUrl ?? null, at: c.startedAt ?? c.createdAt ?? '' });
     return contexts?.pageInfo;
   });
 }
 
 function fillThreadOverflow(items, client) {
-  drain(client, items.filter((i) => i.n.reviewThreads.pageInfo.hasNextPage), (t) => `reviewThreads(first:100,after:${J(t.after ?? t.item.n.reviewThreads.pageInfo.endCursor)}){pageInfo{hasNextPage endCursor} nodes{isResolved}}`, (item, node) => {
+  drain(client, items.filter((i) => i.n.reviewThreads.pageInfo.hasNextPage), (t) => `reviewThreads(first:100,after:${J(t.after ?? t.item.n.reviewThreads.pageInfo.endCursor)}){pageInfo{hasNextPage endCursor} nodes{${THREAD}}}`, (item, node) => {
     item.extraThreads.push(...nodes(node.reviewThreads));
     return node.reviewThreads.pageInfo;
   });
@@ -135,9 +143,9 @@ function fillParents(items, client) {
 function fillThreadBodies(items, client) {
   const wanted = items.filter((i) => i.row.unresolvedThreads > 0);
   for (const i of wanted) i.row.threads = [];
-  drain(client, wanted, (t) => `reviewThreads(first:50${after(t)}){pageInfo{hasNextPage endCursor} nodes{isResolved path line comments(first:10){nodes{author{login} body}}}}`, (item, node) => {
+  drain(client, wanted, (t) => `reviewThreads(first:50${after(t)}){pageInfo{hasNextPage endCursor} nodes{${THREAD} line comments(first:10){nodes{author{login} body}}}}`, (item, node) => {
     for (const t of nodes(node.reviewThreads).filter((x) => !x.isResolved)) {
-      item.row.threads.push({ path: t.path, line: t.line, comments: nodes(t.comments).map((c) => ({ author: c.author?.login, body: c.body })) });
+      item.row.threads.push({ ...threadOf(t), line: t.line, comments: nodes(t.comments).map((c) => ({ author: c.author?.login, body: c.body })) });
     }
     return node.reviewThreads.pageInfo;
   });
@@ -146,6 +154,7 @@ function fillThreadBodies(items, client) {
 export function verdictOf(row) {
   if (row.mergeable === 'CONFLICTING' || row.mergeStateStatus === 'DIRTY') return 'conflict';
   if (row.mergeStateStatus === 'BEHIND') return 'behind';
+  if (row.held && row.mergeable === 'MERGEABLE') return 'ci-held';
   if (row.unresolvedThreads > 0 || row.reviewDecision === 'CHANGES_REQUESTED') return 'comments';
   if (row.failingChecks.length) return 'ci-failing';
   if (row.pendingChecks > 0) return 'ci-pending';
@@ -154,33 +163,51 @@ export function verdictOf(row) {
   return 'clean';
 }
 
-function toRow(n, checks, extraThreads) {
+const threadOf = (t) => {
+  const first = t.first?.nodes[0]?.author;
+  return { path: t.path ?? null, outdated: Boolean(t.isOutdated), firstAuthor: first?.login ?? null, firstIsBot: first?.__typename === 'Bot', lastAuthor: t.last?.nodes[0]?.author?.login ?? null };
+};
+
+function toRow(n, checks, extraThreads, config) {
   const threads = [...nodes(n.reviewThreads), ...extraThreads];
+  const { counted } = splitChecks(checks, config);
   const row = {
     repo: n.repository.nameWithOwner,
     number: n.number,
     title: n.title,
     url: n.url,
     draft: n.isDraft,
+    author: n.author?.login ?? null,
     branch: n.headRefName,
     base: n.baseRefName,
+    headSha: n.headRefOid,
     stackParent: null,
     reviewDecision: n.reviewDecision,
     mergeStateStatus: n.mergeStateStatus,
     mergeable: n.mergeable,
-    failingChecks: checks.filter((c) => c.bucket === 'fail').map(({ name, url }) => ({ name, url })),
-    pendingChecks: checks.filter((c) => c.bucket === 'pending').length,
+    checks,
+    threads: threads.filter((t) => !t.isResolved).map(threadOf),
+    failingChecks: counted.filter((c) => c.bucket === 'fail').map(({ name, url }) => ({ name, url })),
+    pendingChecks: counted.filter((c) => c.bucket === 'pending').length,
     unresolvedThreads: threads.filter((t) => !t.isResolved).length,
   };
-  return { ...row, verdict: verdictOf(row) };
+  return row;
 }
 
-export function sweep({ repos = [], refs, drafts = false, drill = false, author = '@me', client = ghClient() } = {}) {
+/** A head with no checks at all, while the same repository's other pull requests have them, has its runs held for approval. */
+function markHeld(rows) {
+  const withChecks = new Set(rows.filter((r) => r.checks.length).map((r) => r.repo));
+  for (const r of rows) r.verdict = verdictOf({ ...r, held: !r.checks.length && withChecks.has(r.repo) });
+}
+
+export function sweep({ repos = [], refs, drafts = false, drill = false, author = '@me', config = {}, client = ghClient() } = {}) {
   const found = refs ? fetchRefs(refs, client) : searchOpen({ repos, drafts, author }, client);
   const items = found.map((n) => ({ n, checks: [], extraThreads: [] }));
   fillChecks(items, client);
+  for (const i of items) i.checks = lastRunPerName(i.checks);
   fillThreadOverflow(items, client);
-  for (const i of items) i.row = toRow(i.n, i.checks, i.extraThreads);
+  for (const i of items) i.row = toRow(i.n, i.checks, i.extraThreads, config);
+  markHeld(items.map((i) => i.row));
   fillParents(items, client);
   if (drill) fillThreadBodies(items, client);
   const prs = items.map((i) => i.row);
@@ -190,24 +217,32 @@ export function sweep({ repos = [], refs, drafts = false, drill = false, author 
 }
 
 export const defaultConfigPath = () => join(homedir(), '.config', 'jawsome', 'babysit-sweep.json');
+export const readConfig = (path) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {});
+
+/** Keeps a snapshot under a timestamped name, so replay.mjs can run a later decide over real days. */
+export function record(dir, snapshot) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}.json`), JSON.stringify(snapshot));
+}
 
 function main(argv) {
   const opt = { repo: [], pr: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--drafts' || a === '--drill') opt[a.slice(2)] = true;
-    else if (a === '--repo' || a === '--pr' || a === '--author' || a === '--config') {
+    else if (['--repo', '--pr', '--author', '--config', '--record'].includes(a)) {
       if (argv[i + 1] === undefined) throw new Error(`${a} needs a value`);
       if (Array.isArray(opt[a.slice(2)])) opt[a.slice(2)].push(argv[++i]);
       else opt[a.slice(2)] = argv[++i];
     } else throw new Error(`unexpected argument ${a}`);
   }
   const configPath = opt.config ?? process.env.BABYSIT_SWEEP_CONFIG ?? defaultConfigPath();
-  const config = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {};
+  const config = readConfig(configPath);
   const refs = opt.pr.length ? opt.pr.map(parseRef) : undefined;
   const repos = opt.repo.length ? opt.repo : config.repos ?? [];
   if (!refs && !repos.length) throw new Error(`no repos: pass --repo owner/name, or list "repos" in ${configPath}`);
-  const result = sweep({ repos, refs, drafts: opt.drafts, drill: opt.drill, author: opt.author ?? config.author });
+  const result = sweep({ repos, refs, drafts: opt.drafts, drill: opt.drill, author: opt.author ?? config.author, config });
+  if (opt.record) record(opt.record, result);
   console.log(JSON.stringify(result, null, 2));
 }
 

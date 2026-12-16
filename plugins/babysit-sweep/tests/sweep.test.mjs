@@ -2,16 +2,19 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { PAGE, parseRef, sweep, verdictOf } from "../skills/babysit-sweep/scripts/sweep.mjs";
+import { PAGE, lastRunPerName, parseRef, sweep, verdictOf } from "../skills/babysit-sweep/scripts/sweep.mjs";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/search.json", import.meta.url), "utf8")).data.search;
 const REPOS = ["example-org/web"];
 
 const check = (name, extra = {}) => ({ __typename: "CheckRun", name, status: "COMPLETED", conclusion: "SUCCESS", detailsUrl: `https://ci.example/${name}`, isRequired: true, ...extra });
 const CONTEXTS = {
+  PR_101: [check("build")],
+  PR_102: [check("build")],
   PR_103: [check("build", { conclusion: "FAILURE" }), check("optional", { conclusion: "FAILURE", isRequired: false }), check("lint")],
   PR_104: [check("build"), check("lint")],
   PR_105: [check("build")],
+  PR_106: [check("build")],
   PR_107: [check("build", { status: "IN_PROGRESS", conclusion: null })],
 };
 
@@ -37,6 +40,9 @@ function fakeClient({ nodes = fixture.nodes, contexts = CONTEXTS, parents = { "r
         return [`a${k}`, { commits: { nodes: [{ commit: { statusCheckRollup: list ? { contexts: { pageInfo, nodes: list } } : null } }] } }];
       }));
     }
+    if (query.includes("pullRequest(number:")) {
+      return Object.fromEntries([...query.matchAll(/r(\d+):repository[^]*?pullRequest\(number:(\d+)\)/g)].map((m) => [`r${m[1]}`, { pullRequest: { ...fixture.nodes[4], id: `PR_${m[2]}`, number: Number(m[2]) } }]));
+    }
     if (query.includes("comments(first")) {
       const parts = query.split(/(?=a\d+:node\()/).slice(1);
       return Object.fromEntries(parts.map((part, k) => {
@@ -45,9 +51,6 @@ function fakeClient({ nodes = fixture.nodes, contexts = CONTEXTS, parents = { "r
         const continued = part.includes('after:"');
         return [`a${k}`, { reviewThreads: { pageInfo: { hasNextPage: !continued && all.length > 1, endCursor: "next" }, nodes: continued ? all.slice(1) : all.slice(0, 1) } }];
       }));
-    }
-    if (query.includes("pullRequest(number:")) {
-      return Object.fromEntries([...query.matchAll(/r(\d+):repository[^]*?pullRequest\(number:(\d+)\)/g)].map((m) => [`r${m[1]}`, { pullRequest: { ...fixture.nodes[4], id: `PR_${m[2]}`, number: Number(m[2]) } }]));
     }
     if (query.includes("pullRequests(headRefName")) {
       return Object.fromEntries([...query.matchAll(/p(\d+):repository[^]*?headRefName:"([^"]*)"/g)].map((m) => [`p${m[1]}`, { pullRequests: { nodes: parents[m[2]] ? [{ number: parents[m[2]] }] : [] } }]));
@@ -67,9 +70,15 @@ test("one verdict per pull request, in babysit order", () => {
   );
 });
 
-test("only required failing checks count, with their link", () => {
+test("every failing check counts unless the config narrows it to required ones or ignores it", () => {
+  const all = sweep({ repos: REPOS, client: fakeClient() }).prs.find((p) => p.number === 103);
+  assert.deepEqual(all.failingChecks.map((c) => c.name), ["build", "optional"]);
+  assert.deepEqual(all.checks.map((c) => [c.name, c.required]), [["build", true], ["optional", false], ["lint", true]]);
+  const required = sweep({ repos: REPOS, config: { checks: "required" }, client: fakeClient() }).prs.find((p) => p.number === 103);
+  assert.deepEqual(required.failingChecks, [{ name: "build", url: "https://ci.example/build" }]);
+  const ignored = sweep({ repos: REPOS, config: { ignoreChecks: ["build", "optional"] }, client: fakeClient() }).prs.find((p) => p.number === 103);
+  assert.equal(ignored.verdict, "waiting-review");
   const { prs } = sweep({ repos: REPOS, client: fakeClient() });
-  assert.deepEqual(prs.find((p) => p.number === 103).failingChecks, [{ name: "build", url: "https://ci.example/build" }]);
   assert.equal(prs.find((p) => p.number === 107).pendingChecks, 1);
   assert.equal(prs.find((p) => p.number === 102).unresolvedThreads, 1);
 });
@@ -108,8 +117,8 @@ test("drill reads the unresolved thread bodies of every commenting pull request,
   const plain = sweep({ repos: REPOS, client: fakeClient({ threads }) });
   const drilled = sweep({ repos: REPOS, drill: true, client: fakeClient({ threads }) });
   assert.equal(drilled.calls, plain.calls + 2);
-  assert.deepEqual(drilled.prs.find((p) => p.number === 102).threads, [{ path: "a.js", line: 3, comments: [{ author: "rev", body: "rename this" }] }]);
-  assert.equal(drilled.prs.find((p) => p.number === 101).threads, undefined);
+  assert.deepEqual(drilled.prs.find((p) => p.number === 102).threads, [{ path: "a.js", outdated: false, firstAuthor: null, firstIsBot: false, lastAuthor: null, line: 3, comments: [{ author: "rev", body: "rename this" }] }]);
+  assert.deepEqual(drilled.prs.find((p) => p.number === 101).threads, []);
 });
 
 test("verdictOf puts a conflict first and a missing review last", () => {
@@ -142,4 +151,34 @@ test("the script stops with a clear message when no repos are given", () => {
     () => execFileSync("node", [script], { env: { ...process.env, BABYSIT_SWEEP_CONFIG: "/nonexistent/none.json" }, stdio: "pipe" }),
     (e) => /no repos/.test(String(e.stderr)),
   );
+});
+
+test("a head with no checks while the repository's other pull requests have them is ci-held, never clean", () => {
+  const { prs } = sweep({ repos: REPOS, client: fakeClient({ contexts: { ...CONTEXTS, PR_105: undefined } }) });
+  assert.equal(prs.find((p) => p.number === 105).verdict, "ci-held");
+  const alone = sweep({ repos: REPOS, client: fakeClient({ nodes: [fixture.nodes[4]], contexts: {} }) });
+  assert.equal(alone.prs[0].verdict, "clean");
+});
+
+test("each unresolved thread carries whether it is outdated and who spoke first and last", () => {
+  const node = { ...fixture.nodes[4], author: { login: "me" }, headRefOid: "abc", reviewThreads: { pageInfo: { hasNextPage: false }, nodes: [
+    { isResolved: false, isOutdated: true, path: "a.js", first: { nodes: [{ author: { login: "bot", __typename: "Bot" } }] }, last: { nodes: [{ author: { login: "me" } }] } },
+    { isResolved: true, isOutdated: false, path: "b.js", first: { nodes: [] }, last: { nodes: [] } },
+  ] } };
+  const [row] = sweep({ repos: REPOS, client: fakeClient({ nodes: [node] }) }).prs;
+  assert.equal(row.author, "me");
+  assert.equal(row.headSha, "abc");
+  assert.deepEqual(row.threads, [{ path: "a.js", outdated: true, firstAuthor: "bot", firstIsBot: true, lastAuthor: "me" }]);
+});
+
+test("a check that ran twice counts once, by the run that started last", () => {
+  const runs = [
+    { name: "build", bucket: "fail", required: true, url: "old", at: "2000-01-01T00:00:01Z" },
+    { name: "build", bucket: "pass", required: true, url: "new", at: "2000-01-01T00:00:05Z" },
+    { name: "lint", bucket: "pass", required: false, url: null, at: "" },
+  ];
+  assert.deepEqual(lastRunPerName(runs), [
+    { name: "build", bucket: "pass", required: true, url: "new" },
+    { name: "lint", bucket: "pass", required: false, url: null },
+  ]);
 });

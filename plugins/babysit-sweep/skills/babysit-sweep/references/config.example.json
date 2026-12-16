@@ -1,4 +1,30 @@
 {
-  "repos": ["example-org/web", "example-org/api"],
-  "author": "@me"
+  "repos": ["example-org/web"],
+  "checks": "all",
+  "ignoreChecks": ["Visual Review"],
+  "signatures": [
+    {
+      "match": "does not support this host",
+      "cause": "the runner image moved past what the installed tool supports",
+      "remedy": "merge the base branch, which pins a supported version",
+      "action": "update-branch"
+    },
+    {
+      "match": "flaky-suite timed out",
+      "cause": "a known timing test",
+      "remedy": "rerun the failed jobs",
+      "action": "rerun-failed"
+    }
+  ],
+  "approvals": [
+    {
+      "repo": "example-org/web",
+      "check": "Visual Tests",
+      "comment": "/approve-snapshots",
+      "snapshot": "Snapshot: ([a-z0-9-]+?)--",
+      "paths": "packages/ui/"
+    }
+  ],
+  "clusterSize": 3,
+  "maxRounds": 3
 }

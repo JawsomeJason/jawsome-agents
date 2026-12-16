@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "babysit-sweep replay",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["snapshot", "actions"],
+    "properties": {
+      "snapshot": {
+        "type": "string",
+        "description": "recorded file name"
+      },
+      "actions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["pr", "lane", "kind", "why"],
+          "properties": {
+            "pr": {
+              "type": "string"
+            },
+            "lane": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "why": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
