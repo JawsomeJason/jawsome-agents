@@ -13,8 +13,8 @@ const USAGE = `Usage: orca-mode.mjs <verb> [options]
   check -- <args>          Check worker-start arguments against the rules without starting anything.
   start [opts] -- <args>   Start a worker the way the rules require. Options:
                              --kind <kind>                    take --model and --effort from the model table
-                             --here                           keep it on this environment (an explicit placement)
-                             --override-headroom "<words>"    start although headroom says no; quote the user
+                             --here                           place it on this machine with no headroom reading
+                             --override-headroom "<words>"    with a named remote --on, start although its headroom says no; quote the user
                              --override-model "<words>"       allow a pair outside the table; quote the user
                              --dry-run                        print the placement and the command, start nothing
   hook                     Read a pre-tool-use event on stdin; deny a worker-start or worker_done that breaks a rule.
@@ -158,30 +158,25 @@ function twoReadings(config, env, setup) {
 
 export function place(flags, opts, config) {
   const remote = flags['--on'] ?? (flags['--environment'] !== 'local' ? flags['--environment'] : null);
-  const named = remote ?? (opts['--here'] ? 'local' : null);
-  const explicit = typeof named === 'string' ? { id: named, name: named } : null;
-  const candidates = explicit ? [explicit] : [...environments(), { id: 'local', name: 'local' }];
+  const explicit = typeof remote === 'string' && remote !== 'local' ? { id: remote, name: remote } : null;
+  const local = { env: { id: 'local', name: 'local' }, setup: null };
+  if (!explicit && (opts['--here'] || remote === 'local')) return { ...local, tried: [] };
   const project = projectId();
   const tried = [];
-  for (const env of candidates) {
-    let setup = null;
-    if (env.id !== 'local') {
-      setup = setupOn(env, project);
-      if (setup.error) {
-        tried.push({ environment: env.name, skipped: setup.error });
-        continue;
-      }
+  for (const env of explicit ? [explicit] : environments()) {
+    const setup = setupOn(env, project);
+    if (setup.error) {
+      tried.push({ environment: env.name, skipped: setup.error });
+      continue;
     }
     const h = twoReadings(config, env, setup);
     tried.push({ environment: env.name, headroom: h.readings, ok: h.ok });
     if (h.ok) return { env, setup, tried };
   }
-  if (explicit && typeof opts['--override-headroom'] === 'string') {
-    const env = explicit;
-    const setup = env.id === 'local' ? null : setupOn(env, project);
-    return { env, setup: setup?.row ? setup : null, tried, override: opts['--override-headroom'] };
-  }
-  return { env: null, tried };
+  if (!explicit) return { ...local, tried };
+  if (typeof opts['--override-headroom'] !== 'string') return { env: null, tried };
+  const setup = setupOn(explicit, project);
+  return { env: explicit, setup: setup.row ? setup : null, tried, override: opts['--override-headroom'] };
 }
 
 function applyPlacement(flags, placement) {
@@ -218,7 +213,7 @@ function cmdStart(argv, asJson) {
   let placement = null;
   if (role === 'coordinator' && !flags['--terminal'] && !flags['--retry-of']) {
     placement = place(flags, opts, config);
-    if (!placement.env) return fail(`No environment has headroom for a new primary worker. Readings: ${JSON.stringify(placement.tried)}. Say so instead of starting it, or pass --here --override-headroom "<the user's words>".`, asJson, { tried: placement.tried });
+    if (!placement.env) return fail(`The named environment cannot take this worker. Readings: ${JSON.stringify(placement.tried)}. Say so instead of starting it, or pass --override-headroom "<the user's words>".`, asJson, { tried: placement.tried });
     flags = applyPlacement(flags, placement);
   } else if (role !== 'coordinator') {
     flags['--environment'] ??= 'local';

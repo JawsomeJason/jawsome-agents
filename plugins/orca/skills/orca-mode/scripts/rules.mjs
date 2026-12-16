@@ -168,7 +168,7 @@ export function checkStart(flags, { role, config, via, spec, overrides = {}, dyn
     add('nest', 'Pass --worktree new-child --name <short-name> (or --worktree current) so the helper nests under you.');
   }
   if (role === 'coordinator' && via === 'hook' && !reuse) {
-    add('primary-wrapper', `Start primary workers through the wrapper: node ${WRAPPER} start -- <the same worker-start arguments>. It reads headroom twice on each environment, tries remote environments before this one, nests the worktree and checks the model table.`);
+    add('primary-wrapper', `Start primary workers through the wrapper: node ${WRAPPER} start -- <the same worker-start arguments>. It reads headroom twice on each remote environment, tries remote environments before this one, falls back to this one with no reading, nests the worktree and checks the model table.`);
   }
   const must = config.briefMustInclude || [];
   if (!reuse && spec != null && must.length) {
