@@ -239,12 +239,14 @@ function targetRepo(tokens, cwd) {
 const PR_VALUE_FLAGS = new Set(['-R', '--repo', '--match-head-commit', '-b', '--body', '-F', '--body-file', '-t', '--subject', '-A', '--author-email']);
 
 function targetPr(tokens, repo) {
-  const text = tokens.join(' ');
-  const rest = tokens.slice(tokens.indexOf('gh') + 3);
-  if (tokens[tokens.indexOf('gh') + 1] === 'api') {
-    const m = text.match(/repos\/([^/\s]+\/[^/\s]+)\/pulls\/(\d+)/);
+  const at = tokens.indexOf('gh');
+  if (tokens[at + 1] === 'api') {
+    const args = tokens.slice(at + 2);
+    const endpoint = positionals(args.filter((t, i) => !['-X', '--method', '-f', '-F', '--field', '--raw-field', '-H', '--header', '--jq', '-q'].includes(args[i - 1]))).find(Boolean) ?? '';
+    const m = endpoint.match(/^\/?repos\/([^/]+\/[^/]+)\/pulls\/(\d+)(?:\/|$)/);
     return m ? `${m[1]}#${m[2]}` : null;
   }
+  const rest = tokens.slice(at + 3);
   let arg;
   for (let i = 0; i < rest.length; i++) {
     if (PR_VALUE_FLAGS.has(rest[i])) i++;
