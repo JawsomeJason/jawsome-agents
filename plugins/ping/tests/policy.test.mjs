@@ -64,3 +64,38 @@ test('readySince leaves asked pull requests alone and does nothing when it is no
   assert.equal(first(plan([old])).kind, 'send');
   assert.equal(first(plan([pr(1)], [], cold)).kind, 'send');
 });
+
+const CODEOWNERS = '*\n/packages/*/package.json @org/ui\npackages/eslint/ @org/ui-sme\n*.md\n';
+const owners = { requireCodeOwner: true, codeOwners: CODEOWNERS, members: { ui: ['alice'], 'ui-sme': ['sam'] } };
+const approved = (author) => ({ author, state: 'APPROVED', submittedAt: '2030-01-14T00:00:00Z' });
+
+test('last matching CODEOWNERS line decides each file, and only team owners count', async () => {
+  const { ownerTeams } = await import('../skills/ping/scripts/ping.mjs');
+  assert.deepEqual(ownerTeams(CODEOWNERS, ['packages/a/package.json', 'packages/a/CHANGELOG.md', 'x.js']), ['ui']);
+  assert.deepEqual(ownerTeams(CODEOWNERS, ['packages/eslint/package.json', 'packages/eslint/CHANGELOG.md']), ['ui-sme']);
+});
+
+test('an approved but blocked pull request still needs an owner-team member to approve, and is asked in that team group', async () => {
+  const { ownerGaps } = await import('../skills/ping/scripts/ping.mjs');
+  const base = { author: 'me', mergeStateStatus: 'BLOCKED', files: ['packages/a/package.json', 'packages/eslint/package.json'], latestReviews: [approved('alice')] };
+  assert.deepEqual(ownerGaps(base, owners), ['ui-sme']);
+  assert.deepEqual(ownerGaps({ ...base, latestReviews: [approved('alice'), approved('sam')] }, owners), []);
+  assert.deepEqual(ownerGaps({ ...base, mergeStateStatus: 'CLEAN' }, owners), []);
+  assert.deepEqual(ownerGaps(base, { ...owners, requireCodeOwner: false }), []);
+  const layout = { ...config, layouts: { C1: { groups: [{ team: 'org/ui' }, { team: 'org/ui-sme', subteam: 'S1' }] } } };
+  const p = plan([pr(1, { author: 'releases', reviewDecision: 'APPROVED', latestReviews: [approved('alice')], ownerGaps: ['ui-sme'] })], [], layout);
+  assert.equal(first(p).kind, 'send');
+  assert.match(first(p).args.message, /Needs <!subteam\^S1>/);
+  assert.equal(first(plan([pr(1, { reviewDecision: 'APPROVED', ownerGaps: [] })])).reason, 'already approved');
+});
+
+test('a pull request passed by reference that someone else authored is asked for like one of mine', () => {
+  const version = pr(3, { author: 'release-bot', title: 'Version Packages', branch: 'changeset-release/main' });
+  assert.equal(first(plan([version])).args.message, `${link(3)}: Version Packages`);
+});
+
+test('a CODEOWNERS pattern ending in a star matches direct children only', async () => {
+  const { ownerTeams } = await import('../skills/ping/scripts/ping.mjs');
+  assert.deepEqual(ownerTeams('docs/* @org/ui', ['docs/a.md']), ['ui']);
+  assert.deepEqual(ownerTeams('docs/* @org/ui', ['docs/b/a.md']), []);
+});
