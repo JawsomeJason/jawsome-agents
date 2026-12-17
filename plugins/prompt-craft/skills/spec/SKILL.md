@@ -1,6 +1,6 @@
 ---
 name: spec
-description: 'Writes a small spec file for a task before an agent starts: tight scope, checkpoints, confirmed decisions and evaluation criteria set before the work. Use before non-trivial work that touches more than one file or takes more than one sitting, when a prompt names a task but not the goal behind it, and when a past result looked fine but did not do what the user wanted. Triggers include "/spec", "write a spec", "spec this out", "before you start, ask me", "how will we know it works", or a brief with no stated success test. Reach for it even when the task looks clear. Prefer it over plan mode when the plan needs detail the user must check. For raising the ambition of a brief use the `ambition` or `sharpen` skills, and for the code''s shape use `architect`.'
+description: 'Writes a small spec file for a task before an agent starts: tight scope, checkpoints, confirmed decisions and evaluation criteria set before the work. Use before non-trivial work that touches more than one file or takes more than one sitting, when a prompt names a task but not the goal behind it, and when a past result looked fine but did not do what the user wanted. Triggers include "/spec", "write a spec", "spec this out", "before you start, ask me", "how will we know it works", or a brief with no stated success test. Reach for it even when the task looks clear. Prefer it over plan mode when the plan needs detail the user must check. For raising the ambition of a brief use the `sharpen` skill, and for the code''s shape use `architect`.'
 license: MIT
 argument-hint: "<task or rough brief>"
 ---
@@ -15,7 +15,7 @@ A task is not a goal. Ask what the result is for, who uses it and what they do n
 
 Ask all of them in one message with your pick for each, so the user answers once and then leaves you to work.
 
-If the brief reads as the first step of something larger, or the result came back competent but shallow, hand it to the `ambition` or `sharpen` skill first and spec what comes back. This skill does not raise ambition itself.
+If the brief reads as the first step of something larger, or the result came back competent but shallow, hand it to the `sharpen` skill first and spec what comes back. This skill does not raise ambition itself.
 
 ## 2. Cut the scope
 
