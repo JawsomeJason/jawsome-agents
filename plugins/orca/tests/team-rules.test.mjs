@@ -25,6 +25,7 @@ test('stop line: a PR opens as a draft, as worker.md said otherwise', () => {
 
 test("stop line: the owner's own repos stay exempt, and raising the line lets the call through", () => {
   assert.deepEqual(rules('gh pr merge 6 --repo my-org/interview-kit --squash'), []);
+  assert.deepEqual(rules('gh pr merge 6 --repo my-org-other/x --squash', { ...TABLE, stopLineExempt: ['my-org'] }), ['stop-line']);
   assert.deepEqual(rules('gh pr ready 6683 --repo project-atl/frontend', { ...TABLE, stopLine: 'ready' }), []);
   assert.deepEqual(rules('gh pr merge 6683 --repo project-atl/frontend', { ...TABLE, stopLine: 'ready' }), ['stop-line']);
 });
@@ -37,12 +38,12 @@ test("stop line: only the user's own session may override, never a worker or a b
 });
 
 test('ci suite: refuses whole-suite runs, including the turbo run an agent made on web-sdks', () => {
-  for (const cmd of ['pnpm test', 'yarn test', 'npm run test', 'pnpm -r test', 'pnpm --filter @x/y test', 'npx vitest run', 'npx nx run-many -t test', 'npx turbo run lint typecheck test --affected --continue'])
+  for (const cmd of ['pnpm test', 'yarn test', 'npm run test', 'pnpm -r test', 'pnpm --filter @x/y test', 'npx vitest run', 'npx nx run-many -t test', 'npx turbo run lint typecheck test --affected --continue', 'npx turbo run test --filter=@x/y'])
     assert.deepEqual(rules(cmd), ['ci-suite'], cmd);
 });
 
 test('ci suite: lets targeted tests and unrelated commands through', () => {
-  for (const cmd of ['pnpm vitest run src/a.test.ts', 'yarn test -- src/x.test.tsx', 'npx vitest --changed', 'npx vitest --version', 'npx turbo run test --filter=@x/y', 'grep -i playwright package.json', 'pnpm lint'])
+  for (const cmd of ['pnpm vitest run src/a.test.ts', 'yarn test -- src/x.test.tsx', 'npx vitest --changed', 'npx vitest --version', 'grep -i playwright package.json', 'pnpm lint'])
     assert.deepEqual(rules(cmd), [], cmd);
 });
 

@@ -78,7 +78,7 @@ Each refusal names its rule and the fix. [Why each exists](references/rules.md).
 - `brief`: the brief carries every line the table's `briefMustInclude` lists.
 - `helpers-released`: no `worker_done` while a helper is unreleased.
 - `stop-line`: below the table's `stopLine`, no `gh pr ready`, `gh pr merge`, non-draft `gh pr create` or the matching API mutations, in any session, bots included. Repos under `stopLineExempt` are outside it. Only a coordinator outside a bot's folder may pass `ORCA_STOP_LINE_OVERRIDE="<the user's words>"`.
-- `ci-suite`: no whole test suite on this machine (`pnpm test`, `vitest run` with no paths, `nx run-many -t test`, `turbo run test` without `--filter`). Tests for named files and `--changed` pass.
+- `ci-suite`: no whole test suite on this machine (`pnpm test`, `vitest run` with no paths, `nx run-many -t test`, `turbo run test`, and a whole package's suite). Tests for named files and `--changed` pass.
 - `servers-running`: no `worker_done` while a server listens in your worktree or a helper's, and no `worktree rm` while one listens in the worktree.
 
 ## Model table

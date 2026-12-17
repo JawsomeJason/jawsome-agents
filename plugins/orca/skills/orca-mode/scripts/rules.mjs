@@ -245,7 +245,7 @@ function prStateProblem(tokens, config, cwd) {
   if (rest.some((t) => t === '--help' || t === '-h')) return null;
   if (!['pr', 'api'].includes(group)) return null;
   const repo = targetRepo(tokens, cwd);
-  if (repo && (config.stopLineExempt ?? []).some((owner) => repo.startsWith(owner))) return null;
+  if (repo && (config.stopLineExempt ?? []).some((prefix) => `${repo}/`.startsWith(prefix.replace(/\/?$/, '/')))) return null;
   const line = stopLineOf(config);
   const why = `The stop line is \`${line}\` (stopLine in the model table). Only the user moves a PR past it, by raising stopLine or asking in their own session.`;
   if (group === 'pr' && verb === 'ready' && !reaches(config, 'ready')) return `Do not move a PR between draft and ready. ${why}`;
@@ -274,7 +274,7 @@ function runnerArgs(tokens) {
   if (head === 'nx' || head === 'turbo') {
     const rest = args.join(' ');
     if (/(^|\s)(run-many|affected)\b/.test(rest) && /(-t|--targets?)[ =][^ ]*\btest\b/.test(rest)) return [];
-    if (head === 'turbo' && /(^|\s)(run\s+)?test\b/.test(rest) && !/--filter/.test(rest)) return [];
+    if (head === 'turbo' && /(^|\s)(run\s+)?test\b/.test(rest)) return [];
   }
   return null;
 }
