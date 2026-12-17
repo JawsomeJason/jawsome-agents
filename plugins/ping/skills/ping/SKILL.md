@@ -1,6 +1,6 @@
 ---
 name: ping
-description: Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice. Use when asked to ping, post or ask for reviews on pull requests, to re-ping after changes, or to preview pings. Posts when asked to ping and previews only when asked to preview or dry-run. Reach for it even when the ask names one pull request. Wins over `personal:write` for review-ask wording and over `pstack:babysit` for posting the ask; `roobet:pr` marks the PR ready, then this posts it.
+description: Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice. Use when asked to ping, post or ask for reviews on pull requests, to re-ping after changes, or to preview pings. Posts when asked to ping and previews only when asked to preview or dry-run. Reach for it even when the ask names one pull request. Wins over `write` for review-ask wording and over `pstack:babysit` for posting the ask; `pr` marks the PR ready, then this posts it.
 compatibility: Requires Node.js 20 or later and the gh CLI signed in to the code host. Needs a chat connector with read-channel, read-thread and send-message operations.
 ---
 
