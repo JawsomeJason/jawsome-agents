@@ -93,10 +93,36 @@ export const cursorApproved = (pr) => {
 
 export const NO_ASK = 'no code owners; Cursor approved';
 
+// A CODEOWNERS pattern as a regex over a repo path: a leading slash anchors it, a slash-less pattern matches at any depth, a trailing slash is a folder.
+const ownerRe = (pat) => {
+  const dir = pat.endsWith('/');
+  const body = pat.replace(/^\//, '').replace(/\/$/, '');
+  const rx = body.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\0').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\0/g, '.*');
+  return new RegExp(`${pat.startsWith('/') || body.includes('/') ? '^' : '(^|/)'}${rx}${dir ? '/' : body.endsWith('*') ? '$' : '(/|$)'}`);
+};
+
+// For each file the last matching line decides, as on the code host.
+export function ownerTeams(codeOwners, files) {
+  const rules = codeOwners
+    .split('\n')
+    .map((l) => l.replace(/#.*/, '').trim().split(/\s+/))
+    .filter((t) => t[0])
+    .map(([pat, ...who]) => ({ re: ownerRe(pat), teams: who.filter((w) => w.includes('/')).map((w) => w.split('/')[1].toLowerCase()) }));
+  const out = new Set();
+  for (const f of files) for (const t of rules.findLast((r) => r.re.test(f))?.teams ?? []) out.add(t);
+  return [...out];
+}
+
+export function ownerGaps(pr, { requireCodeOwner, codeOwners, members }) {
+  if (!requireCodeOwner || pr.mergeStateStatus !== 'BLOCKED') return [];
+  const approvers = (pr.latestReviews ?? []).filter((r) => !r.bot && r.state === 'APPROVED' && isHuman(r.author, pr.author)).map((r) => r.author.toLowerCase());
+  return ownerTeams(codeOwners, pr.files ?? []).filter((t) => !(members[t] ?? []).some((m) => approvers.includes(m.toLowerCase())));
+}
+
 export function reviewGroup(pr, layout) {
   const pending = pr.reviewRequests ?? [];
-  if (!pending.length && cursorApproved(pr)) return { skip: NO_ASK };
-  const slugs = new Set(pending.filter((r) => r.slug).map((r) => r.slug.toLowerCase()));
+  if (!pending.length && !pr.ownerGaps?.length && cursorApproved(pr)) return { skip: NO_ASK };
+  const slugs = new Set([...pending.filter((r) => r.slug).map((r) => r.slug), ...(pr.ownerGaps ?? [])].map((s) => s.toLowerCase()));
   const needed = layout.groups.findLastIndex((g) => slugs.has(g.team.split('/')[1].toLowerCase()));
   return { gi: needed < 0 ? 0 : needed };
 }
@@ -137,7 +163,8 @@ export function decide(pr, thread, config, now = new Date()) {
   if (pr.isDraft) return { skip: 'draft' };
   const reviews = (pr.reviews ?? []).filter((r) => !r.bot && isHuman(r.author, pr.author));
   const current = (pr.latestReviews ?? []).filter((r) => !r.bot && isHuman(r.author, pr.author));
-  if (pr.reviewDecision === 'APPROVED' || (pr.reviewDecision == null && current.some((r) => r.state === 'APPROVED'))) return { skip: 'already approved' };
+  const approved = pr.reviewDecision === 'APPROVED' || (pr.reviewDecision == null && current.some((r) => r.state === 'APPROVED'));
+  if (approved && !pr.ownerGaps?.length) return { skip: 'already approved' };
   if (pr.conflicting) return { skip: 'merge conflicts' };
   if ((pr.checks ?? []).some((c) => c.bucket === 'fail')) return { skip: 'required checks failing' };
   if ((pr.threads ?? []).some((t) => !t.resolved && t.bot)) return { skip: 'unresolved bot review thread' };
@@ -451,6 +478,7 @@ const PR_FIELDS = `id number title url isDraft state headRefName baseRefName mer
   reviewThreads(first:100){nodes{isResolved opener:comments(first:1){nodes{author{__typename}}} comments(last:1){nodes{author{login}}}}}
   commits(last:100){nodes{commit{committedDate}}}
   createdAt reviewDecision
+  files(first:100){nodes{path}}
   readied:timelineItems(last:1,itemTypes:[READY_FOR_REVIEW_EVENT]){nodes{... on ReadyForReviewEvent{createdAt}}}`;
 
 const SEARCH = `query($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{... on PullRequest{${PR_FIELDS}}}}}`;
@@ -494,6 +522,8 @@ function toPr(n, repos) {
     state: n.state,
     author: n.author?.login,
     reviewDecision: n.reviewDecision ?? null,
+    mergeStateStatus: n.mergeStateStatus,
+    files: nodes(n.files).map((f) => f.path),
     readyAt: nodes(n.readied)[0]?.createdAt ?? n.createdAt ?? null,
     reviewRequests: nodes(n.reviewRequests).map((q) => ({ login: q.requestedReviewer?.login, slug: q.requestedReviewer?.slug })),
     reviews: nodes(n.reviews).map(review),
@@ -562,10 +592,38 @@ function fillParents(items, client) {
   });
 }
 
+function fillOwners(items, client) {
+  const per = new Map();
+  const teams = new Map();
+  const tryRead = (f) => { try { return f(); } catch { return null; } };
+  for (const { pr } of items) {
+    if (pr.state !== 'OPEN' || pr.mergeStateStatus !== 'BLOCKED') continue;
+    const key = `${pr.repo}\0${pr.baseBranch}`;
+    if (!per.has(key)) {
+      const rules = tryRead(() => client.rest(`repos/${pr.repo}/rules/branches/${pr.baseBranch}`)) ?? [];
+      const requireCodeOwner = rules.some((r) => r.type === 'pull_request' && r.parameters?.require_code_owner_review);
+      const text = requireCodeOwner ? ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'].map((p) => tryRead(() => Buffer.from(client.rest(`repos/${pr.repo}/contents/${p}?ref=${pr.baseBranch}`).content, 'base64').toString('utf8'))).find(Boolean) : null;
+      per.set(key, text ? { requireCodeOwner, codeOwners: text } : null);
+    }
+    const repoRule = per.get(key);
+    if (!repoRule) continue;
+    const org = pr.repo.split('/')[0];
+    const members = {};
+    for (const t of ownerTeams(repoRule.codeOwners, pr.files)) {
+      const id = `${org}/${t}`;
+      if (!teams.has(id)) teams.set(id, tryRead(() => client.lines(`orgs/${org}/teams/${t}/members`, '.[].login')));
+      if (teams.get(id)) members[t] = teams.get(id);
+    }
+    const known = ownerTeams(repoRule.codeOwners, pr.files).every((t) => members[t]);
+    if (known) pr.ownerGaps = ownerGaps(pr, { ...repoRule, members });
+  }
+}
+
 export function fetchPrs({ repos, refs, config, client = ghClient() }) {
   const found = refs ? fetchRefs(refs, client) : searchOpen(repos, client, config);
   const items = found.map((n) => ({ n, pr: toPr(n, config.repos) }));
   fillChecks(items, client);
+  fillOwners(items, client);
   fillParents(items, client);
   return items.map((i) => i.pr);
 }
