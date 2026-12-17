@@ -139,7 +139,28 @@ export function readSpec(flags, cwd = process.cwd()) {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
 }
 
-export function checkStart(flags, { role, config, via, spec, overrides = {}, dynamic = false }) {
+export const PSTACK_MODELS_PATH = process.env.PSTACK_MODELS_PATH || join(homedir(), '.claude', 'pstack-models.md');
+
+export function loadPstackModels(path = PSTACK_MODELS_PATH) {
+  return existsSync(path) ? readFileSync(path, 'utf8') : '';
+}
+
+export function fableReviewerPools(text) {
+  return text.split('\n').filter((line) => {
+    const [key, ...rest] = line.split(':');
+    return /review|judge\b|judges\b/i.test(key) && !/^strongest/i.test(key.trim()) && /\bfable\b/i.test(rest.join(':'));
+  });
+}
+
+const REVIEW_WORDS = /\b(thermos|interrogate|review-pr|verifier)\b|\b(review|verify) the\b/i;
+
+export function isReviewStart(flags, { kind, spec }) {
+  if (kind === 'review') return true;
+  const titles = ['--task-title', '--name', '--display-name'].map((f) => flags[f]).filter((v) => typeof v === 'string');
+  return REVIEW_WORDS.test([...titles, (spec ?? '').trimStart().split('\n')[0]].join('\n'));
+}
+
+export function checkStart(flags, { role, config, via, spec, overrides = {}, dynamic = false, kind, pstackModels = '' }) {
   const problems = [];
   const add = (rule, message) => problems.push({ rule, message });
   if (flags['--help']) return problems;
@@ -170,6 +191,13 @@ export function checkStart(flags, { role, config, via, spec, overrides = {}, dyn
   }
   if (role === 'coordinator' && via === 'hook' && !reuse) {
     add('primary-wrapper', `Start primary workers through the wrapper: node ${WRAPPER} start -- <the same worker-start arguments>. It reads headroom twice on each remote environment, tries remote environments before this one, falls back to this one with no reading, nests the worktree and checks the model table.`);
+  }
+  if (isReviewStart(flags, { kind: kind ?? kindFor(config, flags['--model'], flags['--effort']), spec })) {
+    const r = config.kinds.review;
+    const fix = `Use the review kind's model from the model table${r ? ` (--model ${r.model} --effort ${r.effort})` : ''}.`;
+    if (/fable/i.test(flags['--model'] ?? '')) add('fable-reviewer', `A review worker never runs on Fable (--model ${flags['--model']}), and --override-model does not lift this. ${fix}`);
+    const pools = fableReviewerPools(pstackModels);
+    if (pools.length) add('pstack-pool', `pstack-models.md lists fable in a reviewer or judge pool (${pools.join('; ')}), so an inline review can fan out to Fable. Remove fable from those lines, then start again.`);
   }
   const must = config.briefMustInclude || [];
   if (!reuse && spec != null && must.length) {

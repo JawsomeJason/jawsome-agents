@@ -36,6 +36,10 @@ Without `--environment local`, a start follows `ORCA_ENVIRONMENT` or a pairing c
 
 A start with no `--model` and `--effort` runs on the app default, which is neither the cheap model nor the strong one the task needs. A pair outside the table is usually a stale rule copied from an old brief. When the user names a model, `--override-model` records their words.
 
+## Fable reviewer
+
+The standing rule is never Fable for a reviewer. A start whose `--kind` is `review`, or whose title or first spec line reads as a review (thermos, interrogate, review-pr, verifier, "review the", "verify the"), is refused on any `claude-fable-*` model, and `--override-model` does not lift it. The same start is refused while `~/.claude/pstack-models.md` (`PSTACK_MODELS_PATH` moves it) lists fable on a reviewer or judge line, because an inline `/pstack:interrogate` then fans out to a Fable reviewer. Runner lines and `strongest judgment` are not reviewer pools. `/setup-pstack` rewrites that sheet whole, so rerun the edit after it.
+
 ## Brief
 
 A worker follows its brief over later mail, so a rule missing from the brief is a rule the worker never follows. The table lists the lines every brief must carry. The wrapper and the hook refuse a brief without them.

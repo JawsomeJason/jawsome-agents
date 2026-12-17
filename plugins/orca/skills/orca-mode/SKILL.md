@@ -75,6 +75,7 @@ Each refusal names its rule and the fix. [Why each exists](references/rules.md).
 - `nest`: a new worktree is `new-child`, never `new-top-level`.
 - `worker-remote`: a worker never places work on another environment.
 - `primary-wrapper`: a coordinator starts primaries through the wrapper.
+- `fable-reviewer`, `pstack-pool`: no review start on a Fable model, and none while `pstack-models.md` lists fable in a reviewer or judge pool. [Why](references/rules.md#fable-reviewer).
 - `brief`: the brief carries every line the table's `briefMustInclude` lists.
 - `helpers-released`: no `worker_done` while a helper is unreleased.
 - `stop-line`: below the table's `stopLine`, no `gh pr ready`, `gh pr merge`, non-draft `gh pr create` or the matching API mutations, in any session, bots included. Repos under `stopLineExempt` are outside it, and so are the exact PRs in `stopLineTrial` (`owner/repo#number`). Only a coordinator outside a bot's folder may pass `ORCA_STOP_LINE_OVERRIDE="<the user's words>"`.
