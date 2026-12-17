@@ -13,6 +13,8 @@
       }
     },
     "briefMustInclude": { "type": "array", "items": { "type": "string" }, "description": "Text every worker brief must contain." },
+    "stopLine": { "enum": ["green-draft", "ready", "merge"], "description": "How far any agent may move a PR. The hook refuses gh calls past it. Default green-draft." },
+    "stopLineExempt": { "type": "array", "items": { "type": "string" }, "description": "owner/ or owner/repo prefixes the stop line does not cover." },
     "headroom": {
       "type": "object",
       "properties": {

@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { relative } from 'node:path';
 import { leasePort, releaseWorktrees, runningIn, sweepOrphans } from './ports.mjs';
-import { checkDone, checkServers, checkStart, findCalls, kindFor, loadConfig, readSpec, WRAPPER } from './rules.mjs';
-import { checkCommand } from './team-rules.mjs';
+import { checkCommand, checkDone, checkServers, checkStart, findCalls, kindFor, loadConfig, readSpec, WRAPPER } from './rules.mjs';
 
 const ORCA = process.env.ORCA_MODE_ORCA || process.env.ORCA_CLI_COMMAND || 'orca';
 const USAGE = `Usage: orca-mode.mjs <verb> [options]

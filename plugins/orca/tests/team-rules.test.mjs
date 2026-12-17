@@ -4,10 +4,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkCommand } from '../skills/orca-mode/scripts/team-rules.mjs';
+import { checkCommand } from '../skills/orca-mode/scripts/rules.mjs';
 
 const SCRIPT = join(new URL('.', import.meta.url).pathname, '../skills/orca-mode/scripts/orca-mode.mjs');
-const TABLE = { stopLine: 'green-draft', stopLineExempt: ['JawsomeJason/'] };
+const TABLE = { stopLine: 'green-draft', stopLineExempt: ['my-org/'] };
 const rules = (command, config = TABLE, opts = {}) => checkCommand(command, config, { cwd: tmpdir(), role: 'worker', ...opts }).map((p) => p.rule);
 
 test('stop line: refuses the draft-to-ready and merge calls agents ran on project-atl PRs', () => {
@@ -23,13 +23,13 @@ test('stop line: a PR opens as a draft, as worker.md said otherwise', () => {
   assert.deepEqual(rules('gh pr create --help'), []);
 });
 
-test('stop line: Jason’s own repos stay exempt, and raising the line lets the call through', () => {
-  assert.deepEqual(rules('gh pr merge 6 --repo JawsomeJason/interview-kit --squash'), []);
+test("stop line: the owner's own repos stay exempt, and raising the line lets the call through", () => {
+  assert.deepEqual(rules('gh pr merge 6 --repo my-org/interview-kit --squash'), []);
   assert.deepEqual(rules('gh pr ready 6683 --repo project-atl/frontend', { ...TABLE, stopLine: 'ready' }), []);
   assert.deepEqual(rules('gh pr merge 6683 --repo project-atl/frontend', { ...TABLE, stopLine: 'ready' }), ['stop-line']);
 });
 
-test('stop line: only Jason’s own session may override, never a worker or a bot', () => {
+test("stop line: only the user's own session may override, never a worker or a bot", () => {
   const cmd = 'ORCA_STOP_LINE_OVERRIDE="merge em" gh pr merge 12 -R project-atl/web-sdks';
   assert.deepEqual(rules(cmd, TABLE, { role: 'coordinator' }), []);
   assert.deepEqual(rules(cmd, TABLE, { role: 'worker' }), ['stop-line']);
