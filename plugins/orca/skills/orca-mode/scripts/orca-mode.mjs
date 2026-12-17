@@ -285,14 +285,23 @@ function selectorPath(selector) {
   return selector.startsWith('id:') && selector.includes('::') ? selector.slice(selector.indexOf('::') + 2) : null;
 }
 
+const sharesWorktree = (who) => {
+  const helperIds = new Set(who.helpers.map((h) => h.dispatchId));
+  return who.all.some((r) => r.dispatchId !== who.me.dispatchId && !helperIds.has(r.dispatchId) && r.worktreeId === who.me.worktreeId);
+};
+
 export function ownedPaths(who, worktrees) {
   if (!who.me) return [];
   const own = who.me.worktreeId;
-  const helperIds = new Set(who.helpers.map((h) => h.dispatchId));
-  const shared = who.all.some((r) => r.dispatchId !== who.me.dispatchId && !helperIds.has(r.dispatchId) && r.worktreeId === own);
-  const nested = worktrees.some((w) => w.id === own && w.parentWorktreeId);
-  const ids = [!shared && nested && own, ...who.helpers.map((h) => h.worktreeId).filter((id) => id !== own)];
+  const linked = worktrees.some((w) => w.id === own && !w.isMainWorktree);
+  const ids = [!sharesWorktree(who) && linked && own, ...who.helpers.map((h) => h.worktreeId).filter((id) => id !== own)];
   return [...new Set(ids.filter(Boolean).map((id) => selectorPath(`id:${id}`)).filter(Boolean))];
+}
+
+function cwdWorktree() {
+  const r = spawnSync('git', ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-dir', '--git-common-dir'], { encoding: 'utf8' });
+  const [top, dir, common] = r.stdout.split('\n');
+  return r.status === 0 && dir !== common ? top : null;
 }
 
 const worktreeList = () => orca(['worktree', 'list', '--environment', 'local'], { allowFail: true }).result?.worktrees ?? [];
@@ -317,6 +326,8 @@ const stoppedLine = (r) => `stopped port=${r.port} pid=${r.pid} cwd=${r.cwd}`;
 function cmdRelease(argv, asJson) {
   const who = argv.includes('--mine') ? detectRole() : null;
   const paths = [...argv.filter((a) => !a.startsWith('--')), ...(who ? ownedPaths(who, worktreeList()) : [])];
+  const here = who && who.role !== 'coordinator' && !paths.length && !(who.me && sharesWorktree(who)) ? cwdWorktree() : null;
+  if (here) paths.push(here);
   if (!paths.length) return fail("Name a worktree path (release <path>), or pass --mine for this session's own worktree and its helpers' worktrees. A coordinator names the path of the worktree it is about to remove.", asJson);
   const out = releaseWorktrees(paths, loadConfig());
   const lines = [...out.stopped.map(stoppedLine), ...out.freed.map((f) => `freed lease port=${f.port} path=${f.path}`)];

@@ -53,7 +53,7 @@ A worker that starts its own helpers.
 A dev server needs a port that no other worktree holds, and it must stop when its worktree goes. Three verbs do this, per machine. [Why](references/rules.md#ports).
 
 - `port [<worktree path>]` leases a free port from the table's `ports.range` (default 6100 to 6199) to the worktree, defaulting to the one you are in. It prints the number. A rerun returns the same number. It never hands out a port that is listening or leased to another worktree.
-- `release <path>...` or `release --mine` stops every process that listens on a `ports.watch` port inside each worktree, never the agent that runs it, and frees its lease. `--mine` means this session's worktree and its helpers' worktrees. It skips a worktree that another session shares or that has no parent worktree in Orca.
+- `release <path>...` or `release --mine` stops every process that listens on a `ports.watch` port inside each worktree, never the agent that runs it, and frees its lease. `--mine` means this session's worktree and its helpers' worktrees. It skips a worktree that another session shares or the main checkout. A worker whose own worktree resolves to none falls back to the linked git worktree it runs in, so `--mine` never fails inside its own worktree. A coordinator with no path is still refused.
 - `sweep [--fix]` lists listening node processes on `ports.watch` (default 6000 to 6199) whose worktree is gone, and `--fix` stops them. `doctor [--fix]` runs it on every environment.
 - Put this line in every brief: "Take a dev-server port from `node <orca-mode folder>/scripts/orca-mode.mjs port`, never a number you pick, and run `node <orca-mode folder>/scripts/orca-mode.mjs release --mine` before worker_done."
 

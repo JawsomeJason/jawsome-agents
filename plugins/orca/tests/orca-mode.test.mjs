@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -40,11 +40,11 @@ function scratch({ workers = [], worktrees = [WT('me')], hosts = [], setups = {}
 
 const envOf = (s) => ({ ...process.env, ORCA_MODE_ORCA: FAKE, FAKE_ORCA_STATE: s.state, ORCA_MODE_CONFIG: s.config, ORCA_MODE_PORTS: join(s.dir, 'ports.json') });
 
-function run(s, args, { input, handle } = {}) {
+function run(s, args, { input, handle, cwd } = {}) {
   const env = envOf(s);
   delete env.ORCA_TERMINAL_HANDLE;
   if (handle) env.ORCA_TERMINAL_HANDLE = handle;
-  const r = spawnSync(process.execPath, [SCRIPT, ...args], { input, encoding: 'utf8', env });
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], { input, encoding: 'utf8', env, cwd });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
@@ -394,12 +394,50 @@ test('a worker that shares a worktree it did not create is not refused for, and 
   const s = scratch({ table: { ...TABLE, ...PORTS } });
   const shared = worktreeDir(s, 'shared');
   const me = workerRow('me', 'task_me', null, `repo::${shared}`, { agentTerminalHandle: ME });
+  const sibling = workerRow('sib', 'task_sib', null, `repo::${shared}`);
   const worktrees = [{ id: `repo::${shared}`, path: shared, projectId: 'github:org/repo', parentWorktreeId: null }];
-  writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), workers: [me], worktrees }));
+  writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), workers: [me, sibling], worktrees }));
   const pid = await serve(shared, await freeBlock(SLICE));
   assert.equal(hook(s, 'orca orchestration send --type worker_done --subject x --body y', ME), null);
   assert.match(run(s, ['release', '--mine'], { handle: ME }).out, /Name a worktree path|nothing running/);
   assert.ok(alive(pid));
+});
+
+test('release --mine stops the servers of a worker whose worktree has no parent', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const tree = worktreeDir(s, 'top-level');
+  const me = workerRow('me', 'task_me', null, `repo::${tree}`, { agentTerminalHandle: ME });
+  const worktrees = [{ id: `repo::${tree}`, path: tree, projectId: 'github:org/repo', parentWorktreeId: null, isMainWorktree: false }];
+  writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), workers: [me], worktrees }));
+  const pid = await serve(tree, await freeBlock(SLICE));
+  assert.equal(JSON.parse(run(s, ['release', '--mine', '--json'], { handle: ME }).out).stopped.length, 1);
+  assert.ok(await gone(pid));
+});
+
+function linkedWorktree(s) {
+  const git = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+  const main = join(s.dir, 'main');
+  mkdirSync(main);
+  git(main, 'init', '-q', '-b', 'main');
+  git(main, 'commit', '-q', '--allow-empty', '-m', 'init');
+  const linked = join(s.dir, 'linked');
+  git(main, 'worktree', 'add', '-q', '-b', 'feat', linked);
+  return { main: realpathSync(main), linked: realpathSync(linked) };
+}
+
+test('release --mine falls back to the git worktree it runs in when Orca names none, and never to a main checkout', lsofTest, async () => {
+  const s = scratch({ table: { ...TABLE, ...PORTS } });
+  const { main, linked } = linkedWorktree(s);
+  const me = workerRow('me', 'task_me', null, 'repo::/gone', { agentTerminalHandle: ME });
+  writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), workers: [me], worktrees: [] }));
+  const base = await freeBlock(SLICE, 2);
+  const mainServer = await serve(main, base);
+  assert.match(run(s, ['release', '--mine'], { handle: ME, cwd: main }).out, /Name a worktree path/);
+  assert.ok(alive(mainServer));
+  const pid = await serve(linked, base + 1);
+  assert.equal(JSON.parse(run(s, ['release', '--mine', '--json'], { handle: ME, cwd: linked }).out).stopped.length, 1);
+  assert.ok(await gone(pid));
+  assert.match(run(s, ['release', '--mine'], { cwd: linked }).out, /Name a worktree path/);
 });
 
 test('the brief check requires the base branch, pre-PR review and required-skill subagent lines', () => {
