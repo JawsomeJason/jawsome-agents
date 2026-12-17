@@ -30,6 +30,14 @@ test("stop line: the owner's own repos stay exempt, and raising the line lets th
   assert.deepEqual(rules('gh pr merge 6683 --repo project-atl/frontend', { ...TABLE, stopLine: 'ready' }), ['stop-line']);
 });
 
+test('stop line: a command with no readable repo is told to pass -R and shown the exempt prefixes', () => {
+  const [problem] = checkCommand('gh pr merge 6 --squash', TABLE, { cwd: tmpdir(), role: 'worker' });
+  assert.equal(problem.rule, 'stop-line');
+  assert.match(problem.message, /Pass -R <owner\/repo> as a literal owner\/repo, not a shell variable.*my-org\//);
+  const [viaVariable] = checkCommand('gh pr merge $N -R $R --squash', TABLE, { cwd: tmpdir(), role: 'worker' });
+  assert.match(viaVariable.message, /not a shell variable/);
+});
+
 test('stop line trial: only the listed PRs pass, read from the number, a URL or -R', () => {
   const trial = { ...TABLE, stopLineTrial: ['project-atl/frontend#6813'] };
   assert.deepEqual(rules('gh pr merge 6813 -R project-atl/frontend --squash', trial), []);
