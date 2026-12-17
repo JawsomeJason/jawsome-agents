@@ -139,7 +139,30 @@ export function readSpec(flags, cwd = process.cwd()) {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
 }
 
-export function checkStart(flags, { role, config, via, spec, overrides = {}, dynamic = false }) {
+export const PSTACK_MODELS_PATH = process.env.PSTACK_MODELS_PATH || join(homedir(), '.claude', 'pstack-models.md');
+
+export function loadPstackModels(path = PSTACK_MODELS_PATH) {
+  return existsSync(path) ? readFileSync(path, 'utf8') : '';
+}
+
+export function barredReviewerPools(text, never) {
+  if (!never.length) return [];
+  const barred = new RegExp(`\\b(${never.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`, 'i');
+  return text.split('\n').filter((line) => {
+    const [key, ...rest] = line.split(':');
+    return /\b(review|reviews|reviewers?|judges?)\b/i.test(key) && !/^strongest/i.test(key.trim()) && barred.test(rest.join(':').split('#')[0]);
+  });
+}
+
+const REVIEW_WORDS = /\b(thermos|interrogate|review-pr|verifier|review(s|ing|er)?|verify the)\b/i;
+
+export function isReviewStart(flags, { kind, spec }) {
+  if (kind === 'review') return true;
+  const titles = ['--task-title', '--name', '--display-name'].map((f) => flags[f]).filter((v) => typeof v === 'string');
+  return REVIEW_WORDS.test([...titles, ...(spec ?? '').split('\n').filter((l) => l.trim()).slice(0, 2)].join('\n'));
+}
+
+export function checkStart(flags, { role, config, via, spec, overrides = {}, dynamic = false, kind, pstackModels = '' }) {
   const problems = [];
   const add = (rule, message) => problems.push({ rule, message });
   if (flags['--help']) return problems;
@@ -170,6 +193,15 @@ export function checkStart(flags, { role, config, via, spec, overrides = {}, dyn
   }
   if (role === 'coordinator' && via === 'hook' && !reuse) {
     add('primary-wrapper', `Start primary workers through the wrapper: node ${WRAPPER} start -- <the same worker-start arguments>. It reads headroom twice on each remote environment, tries remote environments before this one, falls back to this one with no reading, nests the worktree and checks the model table.`);
+  }
+  if (isReviewStart(flags, { kind: kind ?? kindFor(config, flags['--model'], flags['--effort']), spec })) {
+    const r = config.kinds.review;
+    const fix = `Use the review kind's model from the model table${r ? ` (--model ${r.model} --effort ${r.effort})` : ''}.`;
+    const never = config.reviewNever ?? [];
+    const model = String(flags['--model'] ?? '').toLowerCase();
+    if (never.some((m) => model.includes(m.toLowerCase()))) add('review-model', `A review worker never runs on a model the table's reviewNever lists (--model ${flags['--model']}), and --override-model does not lift this. ${fix}`);
+    const pools = barredReviewerPools(pstackModels, never);
+    if (pools.length) add('pstack-pool', `The pstack model sheet lists a reviewNever model in a reviewer or judge pool (${pools.join('; ')}), so an inline review can fan out to it. Remove that model from those lines, then start again.`);
   }
   const must = config.briefMustInclude || [];
   if (!reuse && spec != null && must.length) {

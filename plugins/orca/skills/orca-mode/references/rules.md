@@ -36,6 +36,12 @@ Without `--environment local`, a start follows `ORCA_ENVIRONMENT` or a pairing c
 
 A start with no `--model` and `--effort` runs on the app default, which is neither the cheap model nor the strong one the task needs. A pair outside the table is usually a stale rule copied from an old brief. When the user names a model, `--override-model` records their words.
 
+## Review model
+
+A review worker never runs on a model the table's `reviewNever` lists. The wrapper and the hook refuse a start on such a model when its `--kind` is `review`, or when its title or first two spec lines name a review (thermos, interrogate, review-pr, verifier, "review the" or "verify the"). `--override-model` does not lift this rule.
+
+They also refuse a review start while the pstack model sheet lists such a model on a reviewer or judge line, because an inline `/pstack:interrogate` then sends work to that reviewer. `PSTACK_MODELS_PATH` sets the sheet's path. Runner lines and the `strongest judgment` line are not reviewer pools. `/setup-pstack` rewrites the whole sheet, so remove the model from those lines again after you run it.
+
 ## Brief
 
 A worker follows its brief over later mail, so a rule missing from the brief is a rule the worker never follows. The table lists the lines every brief must carry. The wrapper and the hook refuse a brief without them.

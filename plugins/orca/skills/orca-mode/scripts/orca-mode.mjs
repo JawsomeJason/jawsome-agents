@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { relative } from 'node:path';
 import { leasePort, releaseWorktrees, runningIn, sweepOrphans } from './ports.mjs';
-import { checkCommand, checkDone, checkServers, checkStart, findCalls, kindFor, loadConfig, readSpec, WRAPPER } from './rules.mjs';
+import { checkCommand, checkDone, checkServers, checkStart, findCalls, kindFor, loadConfig, loadPstackModels, readSpec, WRAPPER } from './rules.mjs';
 
 const ORCA = process.env.ORCA_MODE_ORCA || process.env.ORCA_CLI_COMMAND || 'orca';
 const USAGE = `Usage: orca-mode.mjs <verb> [options]
@@ -225,7 +225,7 @@ function cmdStart(argv, asJson) {
     flags['--environment'] ??= 'local';
     flags['--worktree'] ??= 'new-child';
   }
-  const problems = checkStart(flags, { role, config, via: 'wrapper', spec: readSpec(flags), overrides });
+  const problems = checkStart(flags, { role, config, via: 'wrapper', spec: readSpec(flags), overrides, kind: opts['--kind'], pstackModels: loadPstackModels() });
   if (problems.length) return fail(problems.map((p) => `[${p.rule}] ${p.message}`).join('\n'), asJson, { problems });
   const args = ['orchestration', 'worker-start', ...flagsToArgs(flags)];
   const record = { role, kind: kindFor(config, flags['--model'], flags['--effort']), placement: placement && { environment: placement.env.name, tried: placement.tried, override: placement.override ?? null }, overrides, command: [ORCA, ...args] };
@@ -245,7 +245,7 @@ function cmdCheck(argv, asJson) {
   const opts = optionsOf(mine);
   const flags = optionsOf(rest);
   const role = opts['--role'] ?? detectRole().role;
-  const problems = checkStart(flags, { role, config: loadConfig(), via: opts['--via'] ?? 'hook', spec: readSpec(flags) });
+  const problems = checkStart(flags, { role, config: loadConfig(), via: opts['--via'] ?? 'hook', spec: readSpec(flags), pstackModels: loadPstackModels() });
   if (problems.length) process.exitCode = 2;
   report({ role, problems }, asJson, problems.length ? problems.map((p) => `[${p.rule}] ${p.message}`).join('\n') : 'ok');
 }
@@ -265,7 +265,7 @@ function cmdHook() {
   const problems = checkCommand(command, config, { cwd: event.cwd ?? process.cwd(), role: who.role });
   if (!calls.length && !problems.length) return;
   for (const call of calls) {
-    if (call.verb === 'worker-start') problems.push(...checkStart(call.flags, { role: who.role, config, via: 'hook', spec: readSpec(call.flags, event.cwd), dynamic: call.dynamic }));
+    if (call.verb === 'worker-start') problems.push(...checkStart(call.flags, { role: who.role, config, via: 'hook', spec: readSpec(call.flags, event.cwd), dynamic: call.dynamic, pstackModels: loadPstackModels() }));
     else if (call.verb === 'worktree-rm') {
       const path = call.flags['--environment'] && call.flags['--environment'] !== 'local' ? null : selectorPath(call.flags['--worktree']);
       if (path) problems.push(...serversIn([path], path));
