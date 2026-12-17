@@ -236,6 +236,27 @@ function targetRepo(tokens, cwd) {
   return r.status === 0 ? r.stdout.trim().replace(/^.*github\.com[:/]/, '') : '';
 }
 
+const PR_VALUE_FLAGS = new Set(['-R', '--repo', '--match-head-commit', '-b', '--body', '-F', '--body-file', '-t', '--subject', '-A', '--author-email']);
+
+function targetPr(tokens, repo) {
+  const at = tokens.indexOf('gh');
+  if (tokens[at + 1] === 'api') {
+    const args = tokens.slice(at + 2);
+    const endpoint = positionals(args.filter((t, i) => !['-X', '--method', '-f', '-F', '--field', '--raw-field', '-H', '--header', '--jq', '-q'].includes(args[i - 1]))).find(Boolean) ?? '';
+    const m = endpoint.match(/^\/?repos\/([^/]+\/[^/]+)\/pulls\/(\d+)(?:\/|$)/);
+    return m ? `${m[1]}#${m[2]}` : null;
+  }
+  const rest = tokens.slice(at + 3);
+  let arg;
+  for (let i = 0; i < rest.length; i++) {
+    if (PR_VALUE_FLAGS.has(rest[i])) i++;
+    else if (!rest[i].startsWith('-')) { arg = rest[i]; break; }
+  }
+  const url = arg?.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/);
+  if (url) return `${url[1]}#${url[2]}`;
+  return arg && /^\d+$/.test(arg) && repo ? `${repo}#${arg}` : null;
+}
+
 function prStateProblem(tokens, config, cwd) {
   const at = tokens.indexOf('gh');
   if (at < 0) return null;
@@ -246,6 +267,8 @@ function prStateProblem(tokens, config, cwd) {
   if (!['pr', 'api'].includes(group)) return null;
   const repo = targetRepo(tokens, cwd);
   if (repo && (config.stopLineExempt ?? []).some((prefix) => `${repo}/`.startsWith(prefix.replace(/\/?$/, '/')))) return null;
+  const trial = targetPr(tokens, repo);
+  if (trial && (config.stopLineTrial ?? []).includes(trial)) return null;
   const line = stopLineOf(config);
   const why = `The stop line is \`${line}\` (stopLine in the model table). Only the user moves a PR past it, by raising stopLine or asking in their own session.`;
   if (group === 'pr' && verb === 'ready' && !reaches(config, 'ready')) return `Do not move a PR between draft and ready. ${why}`;

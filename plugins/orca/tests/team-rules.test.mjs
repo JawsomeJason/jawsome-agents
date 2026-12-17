@@ -30,6 +30,19 @@ test("stop line: the owner's own repos stay exempt, and raising the line lets th
   assert.deepEqual(rules('gh pr merge 6683 --repo project-atl/frontend', { ...TABLE, stopLine: 'ready' }), ['stop-line']);
 });
 
+test('stop line trial: only the listed PRs pass, read from the number, a URL or -R', () => {
+  const trial = { ...TABLE, stopLineTrial: ['project-atl/frontend#6813'] };
+  assert.deepEqual(rules('gh pr merge 6813 -R project-atl/frontend --squash', trial), []);
+  assert.deepEqual(rules('gh pr ready https://github.com/project-atl/frontend/pull/6813', trial), []);
+  assert.deepEqual(rules('gh pr merge --squash 6813 --repo project-atl/frontend', trial), []);
+  assert.deepEqual(rules('gh api -X PUT repos/project-atl/frontend/pulls/6813/merge', trial), []);
+  assert.deepEqual(rules('gh api graphql -f query="mutation { mergePullRequest(input: {}) { clientMutationId } }" -f ref=repos/project-atl/frontend/pulls/6813', trial), ['stop-line']);
+  assert.deepEqual(rules('gh pr merge 6814 -R project-atl/frontend', trial), ['stop-line']);
+  assert.deepEqual(rules('gh pr merge 6813 -R project-atl/web-sdks', trial), ['stop-line']);
+  assert.deepEqual(rules('gh pr merge -R project-atl/frontend --squash', trial), ['stop-line']);
+  assert.deepEqual(rules('gh api graphql -f query="mutation { mergePullRequest(input: {}) { clientMutationId } }" -R project-atl/frontend', trial), ['stop-line']);
+});
+
 test("stop line: only the user's own session may override, never a worker or a bot", () => {
   const cmd = 'ORCA_STOP_LINE_OVERRIDE="merge em" gh pr merge 12 -R project-atl/web-sdks';
   assert.deepEqual(rules(cmd, TABLE, { role: 'coordinator' }), []);
