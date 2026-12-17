@@ -38,7 +38,9 @@ A start with no `--model` and `--effort` runs on the app default, which is neith
 
 ## Fable reviewer
 
-The standing rule is never Fable for a reviewer. A start whose `--kind` is `review`, or whose title or first spec line reads as a review (thermos, interrogate, review-pr, verifier, "review the", "verify the"), is refused on any `claude-fable-*` model, and `--override-model` does not lift it. The same start is refused while `~/.claude/pstack-models.md` (`PSTACK_MODELS_PATH` moves it) lists fable on a reviewer or judge line, because an inline `/pstack:interrogate` then fans out to a Fable reviewer. Runner lines and `strongest judgment` are not reviewer pools. `/setup-pstack` rewrites that sheet whole, so rerun the edit after it.
+A review worker never runs on Fable. The wrapper and the hook refuse a start on any `claude-fable-*` model when its `--kind` is `review`, or when its title or first two spec lines name a review (thermos, interrogate, review-pr, verifier, "review the" or "verify the"). `--override-model` does not lift this rule.
+
+They also refuse a review start while `~/.claude/pstack-models.md` lists fable on a reviewer or judge line, because an inline `/pstack:interrogate` then sends work to a Fable reviewer. `PSTACK_MODELS_PATH` sets another path for that file. Runner lines and the `strongest judgment` line are not reviewer pools. `/setup-pstack` rewrites the whole file, so remove fable from those lines again after you run it.
 
 ## Brief
 
