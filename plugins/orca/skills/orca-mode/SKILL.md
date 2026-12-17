@@ -22,7 +22,7 @@ Orchestration rules kept in memory break. In one long run, 62 of 68 coordinator 
 | Worktrees, terminals, environments, Orca's own browser | `orca-cli`, before raw `git worktree` or an ad hoc shell |
 | A service that answers on one environment only | `orca-mode.mjs doctor`, then the coordinator does the read |
 | A dev server that needs a port, or one that must stop | `orca-mode.mjs port`, `release` and `sweep`, as [Dev-server ports](#dev-server-ports) shows |
-| Winding a run down | `orca:orca-unwind` |
+| Winding a run down | `orca-unwind` |
 
 ## Coordinator
 

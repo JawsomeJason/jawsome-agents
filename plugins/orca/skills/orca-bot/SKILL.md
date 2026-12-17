@@ -22,7 +22,7 @@ Print this table and stop:
 Run it in a bot's session, where the bot's home is the current folder, or pass the bot's folder name.
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/orca-bot/scripts/setup.mjs" [name] [--dry-run]
+node scripts/setup.mjs [name] [--dry-run]
 ```
 
 The script writes two rules, each as one dated line in the bot's memory index with details in `memory/<topic>.md`:
