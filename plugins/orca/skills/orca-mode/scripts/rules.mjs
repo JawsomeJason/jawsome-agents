@@ -303,9 +303,9 @@ function prStateProblem(tokens, config, cwd) {
   if (trial && (config.stopLineTrial ?? []).includes(trial)) return null;
   const line = stopLineOf(config);
   const exempt = (config.stopLineExempt ?? []).join(', ');
-  const why = repo
+  const why = /^[\w.-]+\/[\w.-]+$/.test(repo)
     ? `The stop line is \`${line}\` (stopLine in the model table). Only the user moves a PR past it, by raising stopLine or asking in their own session.`
-    : `The hook could not determine the repo from the command, so it cannot see whether the repo is exempt. Pass -R <owner/repo>. The stopLineExempt prefixes are ${exempt || 'none'}.`;
+    : `The hook could not determine the repo from the command, so it cannot see whether the repo is exempt. Pass -R <owner/repo> as a literal owner/repo, not a shell variable. The stopLineExempt prefixes are ${exempt || 'none'}.`;
   if (group === 'pr' && verb === 'ready' && !reaches(config, 'ready')) return `Do not move a PR between draft and ready. ${why}`;
   if (group === 'pr' && verb === 'merge' && !reaches(config, 'merge')) return `Do not merge. ${why}`;
   if (group === 'pr' && verb === 'create' && !reaches(config, 'ready') && !rest.some((t) => t === '--draft' || t === '-d'))

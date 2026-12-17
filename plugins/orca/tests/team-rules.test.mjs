@@ -33,7 +33,9 @@ test("stop line: the owner's own repos stay exempt, and raising the line lets th
 test('stop line: a command with no readable repo is told to pass -R and shown the exempt prefixes', () => {
   const [problem] = checkCommand('gh pr merge 6 --squash', TABLE, { cwd: tmpdir(), role: 'worker' });
   assert.equal(problem.rule, 'stop-line');
-  assert.match(problem.message, /Pass -R <owner\/repo>.*my-org\//);
+  assert.match(problem.message, /Pass -R <owner\/repo> as a literal owner\/repo, not a shell variable.*my-org\//);
+  const [viaVariable] = checkCommand('gh pr merge $N -R $R --squash', TABLE, { cwd: tmpdir(), role: 'worker' });
+  assert.match(viaVariable.message, /not a shell variable/);
 });
 
 test('stop line trial: only the listed PRs pass, read from the number, a URL or -R', () => {
