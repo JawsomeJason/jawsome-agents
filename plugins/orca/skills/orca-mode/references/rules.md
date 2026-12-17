@@ -36,11 +36,11 @@ Without `--environment local`, a start follows `ORCA_ENVIRONMENT` or a pairing c
 
 A start with no `--model` and `--effort` runs on the app default, which is neither the cheap model nor the strong one the task needs. A pair outside the table is usually a stale rule copied from an old brief. When the user names a model, `--override-model` records their words.
 
-## Fable reviewer
+## Review model
 
-A review worker never runs on Fable. The wrapper and the hook refuse a start on any `claude-fable-*` model when its `--kind` is `review`, or when its title or first two spec lines name a review (thermos, interrogate, review-pr, verifier, "review the" or "verify the"). `--override-model` does not lift this rule.
+A review worker never runs on a model the table's `reviewNever` lists. The wrapper and the hook refuse a start on such a model when its `--kind` is `review`, or when its title or first two spec lines name a review (thermos, interrogate, review-pr, verifier, "review the" or "verify the"). `--override-model` does not lift this rule.
 
-They also refuse a review start while `~/.claude/pstack-models.md` lists fable on a reviewer or judge line, because an inline `/pstack:interrogate` then sends work to a Fable reviewer. `PSTACK_MODELS_PATH` sets another path for that file. Runner lines and the `strongest judgment` line are not reviewer pools. `/setup-pstack` rewrites the whole file, so remove fable from those lines again after you run it.
+They also refuse a review start while the pstack model sheet lists such a model on a reviewer or judge line, because an inline `/pstack:interrogate` then sends work to that reviewer. `PSTACK_MODELS_PATH` sets the sheet's path. Runner lines and the `strongest judgment` line are not reviewer pools. `/setup-pstack` rewrites the whole sheet, so remove the model from those lines again after you run it.
 
 ## Brief
 

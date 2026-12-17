@@ -145,10 +145,12 @@ export function loadPstackModels(path = PSTACK_MODELS_PATH) {
   return existsSync(path) ? readFileSync(path, 'utf8') : '';
 }
 
-export function fableReviewerPools(text) {
+export function barredReviewerPools(text, never) {
+  if (!never.length) return [];
+  const barred = new RegExp(`\\b(${never.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`, 'i');
   return text.split('\n').filter((line) => {
     const [key, ...rest] = line.split(':');
-    return /\b(review|reviews|reviewers?|judges?)\b/i.test(key) && !/^strongest/i.test(key.trim()) && /\bfable\b/i.test(rest.join(':').split('#')[0]);
+    return /\b(review|reviews|reviewers?|judges?)\b/i.test(key) && !/^strongest/i.test(key.trim()) && barred.test(rest.join(':').split('#')[0]);
   });
 }
 
@@ -195,9 +197,11 @@ export function checkStart(flags, { role, config, via, spec, overrides = {}, dyn
   if (isReviewStart(flags, { kind: kind ?? kindFor(config, flags['--model'], flags['--effort']), spec })) {
     const r = config.kinds.review;
     const fix = `Use the review kind's model from the model table${r ? ` (--model ${r.model} --effort ${r.effort})` : ''}.`;
-    if (/fable/i.test(flags['--model'] ?? '')) add('fable-reviewer', `A review worker never runs on Fable (--model ${flags['--model']}), and --override-model does not lift this. ${fix}`);
-    const pools = fableReviewerPools(pstackModels);
-    if (pools.length) add('pstack-pool', `pstack-models.md lists fable in a reviewer or judge pool (${pools.join('; ')}), so an inline review can fan out to Fable. Remove fable from those lines, then start again.`);
+    const never = config.reviewNever ?? [];
+    const model = String(flags['--model'] ?? '').toLowerCase();
+    if (never.some((m) => model.includes(m.toLowerCase()))) add('review-model', `A review worker never runs on a model the table's reviewNever lists (--model ${flags['--model']}), and --override-model does not lift this. ${fix}`);
+    const pools = barredReviewerPools(pstackModels, never);
+    if (pools.length) add('pstack-pool', `The pstack model sheet lists a reviewNever model in a reviewer or judge pool (${pools.join('; ')}), so an inline review can fan out to it. Remove that model from those lines, then start again.`);
   }
   const must = config.briefMustInclude || [];
   if (!reuse && spec != null && must.length) {

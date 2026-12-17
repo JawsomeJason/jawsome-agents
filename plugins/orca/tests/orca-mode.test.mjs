@@ -450,27 +450,36 @@ test('the brief check requires the base branch, pre-PR review and required-skill
 });
 
 test('a review start never runs on Fable, even with an override; build starts and other review models pass', () => {
-  const config = { ...TABLE, kinds: { ...TABLE.kinds, review: { model: 'claude-opus-5-5', effort: 'medium' } } };
+  const config = { ...TABLE, reviewNever: ['fable'], kinds: { ...TABLE.kinds, review: { model: 'claude-opus-5-5', effort: 'medium' } } };
   const check = (model, extra = {}, spec = 'Do the work.') => checkStart({ '--model': model, '--effort': 'medium', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x', ...extra }, { role: 'coordinator', config, via: 'wrapper', spec, overrides: { model: 'the user said so' } });
   const rules = (problems) => problems.map((p) => p.rule);
   assert.deepEqual(rules(check('claude-fable-5-2')), []);
   const reviewKind = checkStart({ '--model': 'claude-fable-5-2', '--effort': 'medium', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x' }, { role: 'coordinator', config, via: 'wrapper', spec: 'x', kind: 'review', overrides: { model: 'words' } });
-  assert.deepEqual(rules(reviewKind), ['fable-reviewer']);
+  assert.deepEqual(rules(reviewKind), ['review-model']);
   assert.match(reviewKind[0].message, /--model claude-opus-5-5 --effort medium/);
-  assert.deepEqual(rules(check('claude-fable-5-2', { '--task-title': 'Interrogate the diff' })), ['fable-reviewer']);
-  assert.deepEqual(rules(check('claude-fable-5-2', {}, 'Review the diff of PR 12.\nMore.')), ['fable-reviewer']);
-  assert.deepEqual(rules(check('claude-fable-5-2', { '--task-title': 'Review PR #86' })), ['fable-reviewer']);
-  assert.deepEqual(rules(check('claude-fable-5-2', {}, '# Task\nReview PR 86')), ['fable-reviewer']);
+  assert.deepEqual(rules(check('claude-fable-5-2', { '--task-title': 'Interrogate the diff' })), ['review-model']);
+  assert.deepEqual(rules(check('claude-fable-5-2', {}, 'Review the diff of PR 12.\nMore.')), ['review-model']);
+  assert.deepEqual(rules(check('claude-fable-5-2', { '--task-title': 'Review PR #86' })), ['review-model']);
+  assert.deepEqual(rules(check('claude-fable-5-2', {}, '# Task\nReview PR 86')), ['review-model']);
   assert.deepEqual(rules(check('claude-fable-5-2', {}, 'Build the card.\nAdd tests.\nThen review the diff.')), []);
   assert.deepEqual(rules(check('claude-opus-5-5', { '--task-title': 'review-pr 12' })), []);
 });
 
-test('a review start is refused while pstack-models.md lists fable in a reviewer or judge pool', () => {
+test('a review start is refused while the pstack sheet lists fable in a reviewer or judge pool', () => {
   const sheet = 'strongest judgment: fable\npreview builder: fable\ninterrogate reviewers: opus # not fable\narena runners: opus, fable\narchitect runners: opus, fable\narena cross-judge pool: opus, fable\ninterrogate reviewers: opus, sonnet\n';
-  const start = (pstackModels, spec = 'Review the diff.') => checkStart({ '--model': 'model-medium', '--effort': 'high', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x' }, { role: 'coordinator', config: TABLE, via: 'wrapper', spec, pstackModels });
+  const start = (pstackModels, spec = 'Review the diff.') => checkStart({ '--model': 'model-medium', '--effort': 'high', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x' }, { role: 'coordinator', config: { ...TABLE, reviewNever: ['fable'] }, via: 'wrapper', spec, pstackModels });
   const [problem] = start(sheet);
   assert.equal(problem.rule, 'pstack-pool');
   assert.ok(problem.message.includes('arena cross-judge pool') && !problem.message.includes('runners') && !problem.message.includes('strongest'));
   assert.deepEqual(start(sheet.replace('opus, fable\ninterrogate', 'opus\ninterrogate').replace(/arena cross-judge pool.*\n/, '')), []);
   assert.deepEqual(start(sheet, 'Build the card.'), []);
+});
+
+test('with an empty reviewNever a Fable review start and a Fable pool pass', () => {
+  const flags = { '--model': 'claude-fable-5-2', '--effort': 'medium', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x' };
+  const config = { ...TABLE, kinds: { ...TABLE.kinds, review: { model: 'claude-fable-5-2', effort: 'medium' } } };
+  const start = (cfg) => checkStart(flags, { role: 'coordinator', config: cfg, via: 'wrapper', spec: 'Review PR 12.', kind: 'review', pstackModels: 'interrogate reviewers: opus, fable\n' });
+  assert.deepEqual(start(config), []);
+  assert.deepEqual(start({ ...config, reviewNever: [] }), []);
+  assert.deepEqual(start({ ...config, reviewNever: ['fable'] }).map((p) => p.rule), ['review-model', 'pstack-pool']);
 });
