@@ -92,11 +92,11 @@ function suiteProblem(tokens) {
 export function checkCommand(command, config, { cwd = process.cwd(), role = 'coordinator' } = {}) {
   const problems = [];
   for (const tokens of tokenize(stripHeredocs(command))) {
-    const envOverride = tokens.find((t) => t.startsWith(`${OVERRIDE}=`));
     const prState = prStateProblem(tokens, config, cwd);
     if (prState) {
+      const words = tokens.find((t) => t.startsWith(`${OVERRIDE}=`))?.slice(OVERRIDE.length + 1).trim();
       const trusted = role === 'coordinator' && !cwd.startsWith(BOTS_HOME);
-      if (!(envOverride && trusted && envOverride.length > OVERRIDE.length + 3))
+      if (!(words && trusted))
         problems.push({ rule: 'stop-line', segment: tokens.join(' '), message: `${prState} In Jason's own session, prefix the command with ${OVERRIDE}="<his words>"; bots and workers cannot.` });
     }
     const suite = suiteProblem(tokens);

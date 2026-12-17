@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Weekly watch for new Lauren Tan talks and pstack releases. As an automation --precheck it exits 0
-// only when something is new, so a quiet week starts no agent. `--mark` records what was printed as seen.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';

@@ -18,9 +18,9 @@ Poteto routes a plan and never does a stage's work itself. pstack holds the play
 ## A run
 
 1. Record the plan: `node scripts/run.mjs new "<chat text | Jira key | path>"`. It prints the run id. Each later step writes to that record, so a bot that starts cold reads `run.mjs show <id>` and carries on.
-2. Read the plan in full. A Jira key is read through the Atlassian connector, a file from disk. Set `repo` and `base` from the repo's own agent rules.
+2. Read the plan in full: a Jira key through the Atlassian connector, a file from disk. Set `repo` and `base` from the repo's own agent rules.
 3. Split it into units of one concern each. Add each with `run.mjs unit <id> --branch <b> --title <t>`.
-4. Start one build worker per unit through `orca-mode.mjs start --kind build`, with the run id and the unit's branch in the brief. Its brief names `personal:jason-mode` and `pstack:poteto-mode`. The worker follows the playbook poteto-mode picks.
+4. Start one build worker per unit through `orca-mode.mjs start --kind build`, with the run id and the unit's branch in the brief. Name `personal:jason-mode` and `pstack:poteto-mode` in its brief. The worker follows the playbook that poteto-mode picks.
 5. When a unit's PR is open, start one verifier on a different model than the author. It drives the change in Storybook or the running site and tries to break it, never the full suite. Record what it ran as evidence.
 6. Hand the PR to Babysitter for CI and review threads, `set <id> --stage pr-loop --owner bot:Babysitter`.
 7. At green, write the hand-over: `run.mjs handover <id> --changed --proof --risk --unsure`, then send Jason `run.mjs card <id>`. The script refuses a card that misses a part.
