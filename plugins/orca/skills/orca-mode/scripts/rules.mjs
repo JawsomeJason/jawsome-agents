@@ -15,7 +15,7 @@ export function loadConfig(path = CONFIG_PATH) {
   return { kinds: {}, briefMustInclude: [], headroom: {}, probes: {}, ...config };
 }
 
-function stripHeredocs(text) {
+export function stripHeredocs(text) {
   const out = [];
   let end = null;
   for (const line of text.split('\n')) {
