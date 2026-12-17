@@ -148,16 +148,16 @@ export function loadPstackModels(path = PSTACK_MODELS_PATH) {
 export function fableReviewerPools(text) {
   return text.split('\n').filter((line) => {
     const [key, ...rest] = line.split(':');
-    return /review|judge\b|judges\b/i.test(key) && !/^strongest/i.test(key.trim()) && /\bfable\b/i.test(rest.join(':'));
+    return /\b(review|reviews|reviewers?|judges?)\b/i.test(key) && !/^strongest/i.test(key.trim()) && /\bfable\b/i.test(rest.join(':').split('#')[0]);
   });
 }
 
-const REVIEW_WORDS = /\b(thermos|interrogate|review-pr|verifier)\b|\b(review|verify) the\b/i;
+const REVIEW_WORDS = /\b(thermos|interrogate|review-pr|verifier|review(s|ing|er)?|verify the)\b/i;
 
 export function isReviewStart(flags, { kind, spec }) {
   if (kind === 'review') return true;
   const titles = ['--task-title', '--name', '--display-name'].map((f) => flags[f]).filter((v) => typeof v === 'string');
-  return REVIEW_WORDS.test([...titles, (spec ?? '').trimStart().split('\n')[0]].join('\n'));
+  return REVIEW_WORDS.test([...titles, ...(spec ?? '').split('\n').filter((l) => l.trim()).slice(0, 2)].join('\n'));
 }
 
 export function checkStart(flags, { role, config, via, spec, overrides = {}, dynamic = false, kind, pstackModels = '' }) {

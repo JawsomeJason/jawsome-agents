@@ -459,12 +459,14 @@ test('a review start never runs on Fable, even with an override; build starts an
   assert.match(reviewKind[0].message, /--model claude-opus-5-5 --effort medium/);
   assert.deepEqual(rules(check('claude-fable-5-2', { '--task-title': 'Interrogate the diff' })), ['fable-reviewer']);
   assert.deepEqual(rules(check('claude-fable-5-2', {}, 'Review the diff of PR 12.\nMore.')), ['fable-reviewer']);
-  assert.deepEqual(rules(check('claude-fable-5-2', {}, 'Build the card.\nThen review the diff.')), []);
+  assert.deepEqual(rules(check('claude-fable-5-2', { '--task-title': 'Review PR #86' })), ['fable-reviewer']);
+  assert.deepEqual(rules(check('claude-fable-5-2', {}, '# Task\nReview PR 86')), ['fable-reviewer']);
+  assert.deepEqual(rules(check('claude-fable-5-2', {}, 'Build the card.\nAdd tests.\nThen review the diff.')), []);
   assert.deepEqual(rules(check('claude-opus-5-5', { '--task-title': 'review-pr 12' })), []);
 });
 
 test('a review start is refused while pstack-models.md lists fable in a reviewer or judge pool', () => {
-  const sheet = 'strongest judgment: fable\narena runners: opus, fable\narchitect runners: opus, fable\narena cross-judge pool: opus, fable\ninterrogate reviewers: opus, sonnet\n';
+  const sheet = 'strongest judgment: fable\npreview builder: fable\ninterrogate reviewers: opus # not fable\narena runners: opus, fable\narchitect runners: opus, fable\narena cross-judge pool: opus, fable\ninterrogate reviewers: opus, sonnet\n';
   const start = (pstackModels, spec = 'Review the diff.') => checkStart({ '--model': 'model-medium', '--effort': 'high', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x' }, { role: 'coordinator', config: TABLE, via: 'wrapper', spec, pstackModels });
   const [problem] = start(sheet);
   assert.equal(problem.rule, 'pstack-pool');
