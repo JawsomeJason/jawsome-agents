@@ -88,8 +88,8 @@
     },
     {
       "name": "claudecode-styles",
-      "description": "Output styles for Claude Code. Sectioned Brief gives the answer first, then short headed sections of one-line bullets for a reader who scans.",
-      "version": "0.1.0",
+      "description": "Output styles for Claude Code. Sectioned Brief gives the answer first, then short headed sections of one-line bullets for a reader who scans. Cards makes every reply a decision or a note that leads with its answer.",
+      "version": "0.2.0",
       "source": "./plugins/claudecode-styles"
     }
   ]
