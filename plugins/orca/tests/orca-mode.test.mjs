@@ -130,6 +130,23 @@ test('the wrapper places a primary on a remote environment first, nested, with t
   assert.ok(doc.command.join(' ').includes('--on remote-env') && doc.command.join(' ').includes('--repo id:r1') && doc.command.join(' ').includes('--worktree new-child'));
 });
 
+test('a start from a folder workspace finds its project through --repo and passes the remote repo id', () => {
+  const folder = { id: 'folder:bot', path: '/bots/poteto', projectId: null, parentWorktreeId: null };
+  const s = scratch({
+    worktrees: [folder],
+    hosts: [{ kind: 'environment', name: 'remote-env', id: 'remote-env' }],
+    setups: {
+      local: [{ projectId: 'github:org/repo', setupState: 'ready', repoId: 'L1', displayName: 'repo', kind: 'git', hostId: 'local', path: '/code/repo' }],
+      'remote-env': [{ projectId: 'github:org/repo', setupState: 'ready', repoId: 'r1', kind: 'git', hostId: 'local', path: '/srv/repo' }],
+    },
+  });
+  for (const repo of ['repo', 'id:L1']) {
+    const doc = JSON.parse(run(s, ['start', '--dry-run', '--json', '--kind', 'build', '--', '--spec', 'x', '--agent', 'a', '--repo', repo]).out);
+    assert.equal(doc.placement.environment, 'remote-env', repo);
+    assert.ok(doc.command.join(' ').includes('--repo id:r1'), doc.command.join(' '));
+  }
+});
+
 test('--environment local alone still tries remote environments first; only --here keeps a primary here', () => {
   const s = scratch({ hosts: [{ kind: 'environment', name: 'remote-env', id: 'remote-env' }], setups: { 'remote-env': [{ projectId: 'github:org/repo', setupState: 'ready', repoId: 'r1', kind: 'git', hostId: 'local', path: '/srv/repo' }] } });
   const pinned = JSON.parse(run(s, ['start', '--dry-run', '--json', '--kind', 'build', '--', '--environment', 'local', '--spec', 'x', '--agent', 'a']).out);

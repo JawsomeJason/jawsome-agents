@@ -123,7 +123,13 @@ function environments() {
   return hosts.filter((h) => h.kind === 'environment').map((h) => ({ name: h.name, id: h.id }));
 }
 
-function projectId() {
+function projectId(repoFlag) {
+  if (repoFlag) {
+    const key = String(repoFlag).replace(/^id:/, '');
+    const setups = orca(['project', 'setups', '--environment', 'local'], { allowFail: true }).result?.setups ?? [];
+    const row = setups.find((s) => [s.repoId, s.displayName, s.path].includes(key));
+    if (row?.projectId) return row.projectId;
+  }
   return orca(['worktree', 'current', '--environment', 'local'], { allowFail: true }).result?.worktree?.projectId ?? null;
 }
 
@@ -161,7 +167,7 @@ export function place(flags, opts, config) {
   const explicit = typeof remote === 'string' && remote !== 'local' ? { id: remote, name: remote } : null;
   const local = { env: { id: 'local', name: 'local' }, setup: null };
   if (!explicit && (opts['--here'] || remote === 'local')) return { ...local, tried: [] };
-  const project = projectId();
+  const project = projectId(flags['--repo']);
   const tried = [];
   for (const env of explicit ? [explicit] : environments()) {
     const setup = setupOn(env, project);
@@ -187,7 +193,7 @@ function applyPlacement(flags, placement) {
   else {
     out['--on'] = placement.env.name;
     if (!out['--worktree'] || out['--worktree'] === 'current') out['--worktree'] = 'new-child';
-    if (!out['--repo'] && placement.setup?.row) out['--repo'] = `id:${placement.setup.row.repoId}`;
+    if (placement.setup?.row) out['--repo'] = `id:${placement.setup.row.repoId}`;
   }
   if (!out['--worktree']) out['--worktree'] = 'new-child';
   return out;
