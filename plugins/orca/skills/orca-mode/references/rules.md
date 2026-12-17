@@ -55,3 +55,7 @@ A lease is per machine. A worker on a paired environment leases from that enviro
 `sweep` finds the ones already orphaned: a listener on the watched range whose working directory no longer exists. A server in a folder that exists is never stopped by `sweep`, because it may be unrelated work. It runs in `doctor` on every environment and in `orca-unwind`.
 
 Limits: `lsof` reads only the processes of the current user, so a server run by another user is neither found nor stopped. A server that changes its working directory after it starts, or a worker's shell that never stops, is not tracked.
+
+## Stop line trial
+
+`stopLineTrial` lists `owner/repo#number` PRs that bots may ready or merge for a trial, whatever `stopLine` says. The guard reads the number from the `gh pr` positional, a PR URL or a `pulls/<n>` API path, so a bare `gh pr merge` or a graphql mutation stays blocked.
