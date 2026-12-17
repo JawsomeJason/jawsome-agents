@@ -293,14 +293,14 @@ const sharesWorktree = (who) => {
 export function ownedPaths(who, worktrees) {
   if (!who.me) return [];
   const own = who.me.worktreeId;
-  const linked = worktrees.some((w) => w.id === own && !w.isMainWorktree);
+  const linked = worktrees.some((w) => w.id === own && w.isMainWorktree === false);
   const ids = [!sharesWorktree(who) && linked && own, ...who.helpers.map((h) => h.worktreeId).filter((id) => id !== own)];
   return [...new Set(ids.filter(Boolean).map((id) => selectorPath(`id:${id}`)).filter(Boolean))];
 }
 
 function cwdWorktree() {
   const r = spawnSync('git', ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-dir', '--git-common-dir'], { encoding: 'utf8' });
-  const [top, dir, common] = r.stdout.split('\n');
+  const [top, dir, common] = (r.stdout ?? '').split('\n');
   return r.status === 0 && dir !== common ? top : null;
 }
 
@@ -326,7 +326,7 @@ const stoppedLine = (r) => `stopped port=${r.port} pid=${r.pid} cwd=${r.cwd}`;
 function cmdRelease(argv, asJson) {
   const who = argv.includes('--mine') ? detectRole() : null;
   const paths = [...argv.filter((a) => !a.startsWith('--')), ...(who ? ownedPaths(who, worktreeList()) : [])];
-  const here = who && who.role !== 'coordinator' && !paths.length && !(who.me && sharesWorktree(who)) ? cwdWorktree() : null;
+  const here = who?.me && !paths.length && !sharesWorktree(who) ? cwdWorktree() : null;
   if (here) paths.push(here);
   if (!paths.length) return fail("Name a worktree path (release <path>), or pass --mine for this session's own worktree and its helpers' worktrees. A coordinator names the path of the worktree it is about to remove.", asJson);
   const out = releaseWorktrees(paths, loadConfig());

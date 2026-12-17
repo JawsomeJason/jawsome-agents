@@ -27,7 +27,7 @@ const TABLE = {
   probes: {},
 };
 
-const WT = (name, parent = null) => ({ id: `repo::/ws/${name}`, path: `/ws/${name}`, projectId: 'github:org/repo', parentWorktreeId: parent });
+const WT = (name, parent = null) => ({ id: `repo::/ws/${name}`, path: `/ws/${name}`, projectId: 'github:org/repo', parentWorktreeId: parent, isMainWorktree: false });
 
 function scratch({ workers = [], worktrees = [WT('me')], hosts = [], setups = {}, table = TABLE } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'orca-mode-'));
@@ -312,7 +312,7 @@ test('the hook refuses worktree rm and worker_done while a server runs there, an
   const s = scratch({ table: { ...TABLE, ...PORTS } });
   const tree = worktreeDir(s, 'wt');
   const me = workerRow('me', 'task_me', null, `repo::${tree}`, { agentTerminalHandle: ME });
-  const worktrees = [WT('coord'), { id: `repo::${tree}`, path: tree, projectId: 'github:org/repo', parentWorktreeId: WT('coord').id }];
+  const worktrees = [WT('coord'), { id: `repo::${tree}`, path: tree, projectId: 'github:org/repo', parentWorktreeId: WT('coord').id, isMainWorktree: false }];
   writeFileSync(s.state, JSON.stringify({ ...JSON.parse(readFileSync(s.state, 'utf8')), workers: [me], worktrees }));
   const pid = await serve(tree, Number(run(s, ['port', tree]).out));
   const rm = `orca worktree rm --worktree id:repo::${tree}`;
