@@ -1,0 +1,10 @@
+{
+  "name": "claudecode-chromatic-sort",
+  "description": "Read-only Chromatic fetcher: for each pending build it saves every changed snapshot's baseline, new and diff image with the pull request text, so a model run can judge each change.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Jason Featheringham",
+    "email": "jason@jawsomejason.com"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,42 @@
+{
+  "first": {
+    "pageInfo": { "hasNextPage": true, "endCursor": "c1" },
+    "nodes": [
+      {
+        "id": "Test:1",
+        "status": "PENDING",
+        "baseline": { "id": "Test:0" },
+        "visualComparisons": [
+          {
+            "result": "CHANGED",
+            "platform": { "name": "Chrome" },
+            "viewport": { "width": 1200 },
+            "baseCapture": { "image": { "imageUrl": "https://img.test/b1" } },
+            "headCapture": { "image": { "imageUrl": "https://img.test/n1" } },
+            "diff": { "result": "CHANGED", "diffImage": { "imageUrl": "https://img.test/d1" } }
+          }
+        ]
+      }
+    ]
+  },
+  "c1": {
+    "pageInfo": { "hasNextPage": false, "endCursor": null },
+    "nodes": [
+      {
+        "id": "Test:2",
+        "status": "PENDING",
+        "baseline": null,
+        "visualComparisons": [
+          {
+            "result": "ADDED",
+            "platform": { "name": "Chrome" },
+            "viewport": { "width": 1200 },
+            "baseCapture": null,
+            "headCapture": { "image": { "imageUrl": "https://img.test/n2" } },
+            "diff": null
+          }
+        ]
+      }
+    ]
+  }
+}
