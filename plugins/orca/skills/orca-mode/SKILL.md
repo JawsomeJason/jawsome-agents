@@ -87,6 +87,10 @@ Each refusal names its rule and the fix. [Why each exists](references/rules.md).
 
 A table that sets `startWatch` has `start` run a watcher command just before it launches a worker. The watcher gets the kind, the table's model and effort, the brief and the closed set of choices on stdin, and prints one JSON line. The wrapper appends that line to the start-watch log and launches the worker whatever the watcher says: a failure, a timeout or a bad line is logged, never acted on. [Why and shape](references/rules.md#start-watch).
 
+## Start pick
+
+A table that sets `startPick` has `start` run a picker on the brief of any start that leaves out `--model` or `--effort`, and use the pair it prints. A flag passed by hand wins. When the picker fails, the start takes the `--kind` entry, and with no `--kind` it is refused. [Why and shape](references/rules.md#start-pick).
+
 ## Model table
 
 The table lives outside this skill, in the JSON file `ORCA_MODE_CONFIG` names (default `~/.config/orca-mode/models.json`). It maps each kind of task to a model and an effort, and also holds the brief lines, the headroom command and interval, the probes, and the port ranges. [Shape](references/schemas/rules.schema.json).

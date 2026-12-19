@@ -64,6 +64,10 @@ The table's `startWatch` is `{ "command": [<argv>], "timeoutMs": <number> }`, wi
 
 `models` holds the table's models plus `allowModels`, and never a barred model. The watcher prints one JSON line. `start` adds `ts`, `kind`, `table` and `ms`, and appends the result to `start-watch.jsonl`, in `~/.config/orca-mode/` or at `ORCA_MODE_WATCH_LOG`. A non-zero exit, a timeout, or output that is not one JSON object with a string `status` becomes `{ "status": "failed", "error": "..." }`. A dry run and a start with no model or effort skip the watcher. A table pick that is not in `models` and `efforts`, such as a model passed by hand, logs `{ "status": "skipped" }` and runs nothing, since agreement with a choice that was never offered means nothing.
 
+## Start pick
+
+A table that sets `startPick` has `start` ask a picker for the model and effort of any start that leaves out `--model` or `--effort`, so every worker gets a pair judged from its own brief instead of one copied from its kind or from the session that starts it. The picker reads `{ "job", "caller", "for", "given", "fallback" }` on stdin: the brief, the working folder, the worker's name, the flags already passed and the `--kind` entry. It prints `{ "model", "effort", "sources" }`, where each source is `given`, `picked` or `fallback`, and logs its own pick. A flag passed by hand always wins, and a start with both flags runs no picker. When the picker exits non-zero, times out or prints no pair, `start` appends `{ "status": "pick-failed" }` to the start-watch log and takes the `--kind` entry; with no `--kind`, the start is refused, so no worker runs on the app default. A pair that comes from the judgment passes the `model-table` rule, since the picker's rules, not the table, decide it; `model-barred` still applies. The start watch, when set, runs after the pick and compares its own choice with whatever pair the start uses.
+
 ## Brief
 
 A worker follows its brief over later mail, so a rule missing from the brief is a rule the worker never follows. The table lists the lines every brief must carry. The wrapper and the hook refuse a brief without them.

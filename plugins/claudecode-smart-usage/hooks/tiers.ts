@@ -1,8 +1,6 @@
-// The default effort levels and subagent model tiers. Keep the object strict JSON (double
-// quotes, no trailing commas): require-agent-tier.sh reads it with a JSON parser, and a
-// user's tiers file has the same shape. Mods can't import .json files, hence a .ts wrapper.
+// Mods can't import .json files, hence a .ts wrapper.
 export default {
-  "_comment": "Effort levels (the auto effort pick and subagent spawns) and subagent model tiers. The mod's question reads `efforts`; require-agent-tier.sh reads both.",
+  "_comment": "Effort levels (the auto effort pick and subagent spawns) and subagent model tiers. The mod's question reads `efforts`.",
   "efforts": {
     "low": "The user is iterating back and forth with Claude on something already in progress, or the task is simple: a quick rewrite, brainstorming options, tagging or sorting, a short summary, a rough draft, or a small tweak to something already made.",
     "medium": "An ordinary piece of real work that is neither simple nor high-stakes, such as drafting a proper email or document from notes, a typical feature or fix, or an analysis the user will read and check themselves.",

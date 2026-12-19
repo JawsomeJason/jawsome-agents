@@ -1,7 +1,7 @@
 {
   "name": "claudecode-smart-usage",
   "description": "Picks the reasoning effort for each prompt you send, and makes every subagent spawn name its model and effort on purpose.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": {
     "name": "Jason Featheringham",
     "email": "jason@jawsomejason.com"
