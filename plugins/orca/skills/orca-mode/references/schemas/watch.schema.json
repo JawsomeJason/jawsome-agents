@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "orca-mode start watch: the event a watcher reads on stdin and the line start appends to start-watch.jsonl",
+  "type": "object",
+  "properties": {
+    "event": {
+      "type": "object",
+      "required": ["kind", "table", "spec", "models", "efforts"],
+      "properties": {
+        "kind": { "type": ["string", "null"], "description": "The table kind of the start, or null." },
+        "table": { "type": "object", "required": ["model", "effort"], "properties": { "model": { "type": "string" }, "effort": { "type": "string" } } },
+        "spec": { "type": "string", "description": "The brief, cut to 6000 characters." },
+        "models": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Each model the table or allowModels offers, never a barred one, to what the table uses it for." },
+        "efforts": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Each effort the table offers to what the table uses it for." }
+      }
+    },
+    "logLine": {
+      "type": "object",
+      "required": ["status", "ts", "kind", "table", "ms"],
+      "properties": {
+        "status": { "type": "string", "description": "The watcher's own status; failed when it exited non-zero, timed out or printed no JSON object with a string status; skipped when the table pick was not in the choice set." },
+        "error": { "type": "string", "description": "Why it failed, at most 200 characters." },
+        "ts": { "type": "string", "format": "date-time" },
+        "kind": { "type": ["string", "null"] },
+        "table": { "type": "object", "required": ["model", "effort"], "properties": { "model": { "type": "string" }, "effort": { "type": "string" } } },
+        "ms": { "type": "number", "description": "How long the watcher ran." }
+      },
+      "additionalProperties": true,
+      "description": "Any other field the watcher printed is kept."
+    }
+  }
+}

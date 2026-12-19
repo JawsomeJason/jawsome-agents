@@ -7,6 +7,7 @@ import { afterEach, test } from 'node:test';
 import { audit } from '../skills/orca-mode/scripts/audit.mjs';
 import { nestPlan, remoteSweepCommand, sameProject } from '../skills/orca-mode/scripts/orca-mode.mjs';
 import { checkStart, findCalls } from '../skills/orca-mode/scripts/rules.mjs';
+import { runStartWatch, watchChoices } from '../skills/orca-mode/scripts/watch.mjs';
 import { SLICES, alive, freeBlock, freePortOutside, portsTable, serve, stopServers, wait } from './ports.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
@@ -38,7 +39,7 @@ function scratch({ workers = [], worktrees = [WT('me')], hosts = [], setups = {}
   return { dir, state, config };
 }
 
-const envOf = (s) => ({ ...process.env, ORCA_MODE_ORCA: FAKE, FAKE_ORCA_STATE: s.state, ORCA_MODE_CONFIG: s.config, ORCA_MODE_PORTS: join(s.dir, 'ports.json') });
+const envOf = (s) => ({ ...process.env, ORCA_MODE_ORCA: FAKE, FAKE_ORCA_STATE: s.state, ORCA_MODE_CONFIG: s.config, ORCA_MODE_PORTS: join(s.dir, 'ports.json'), ORCA_MODE_WATCH_LOG: join(s.dir, 'start-watch.jsonl') });
 
 function run(s, args, { input, handle, cwd } = {}) {
   const env = envOf(s);
@@ -494,4 +495,110 @@ test('with an empty reviewNever a Fable review start and a Fable pool pass', () 
   assert.deepEqual(start(config), []);
   assert.deepEqual(start({ ...config, reviewNever: [] }), []);
   assert.deepEqual(start({ ...config, reviewNever: ['fable'] }).map((p) => p.rule), ['review-model', 'pstack-pool']);
+});
+
+const WATCH_TABLE = {
+  ...TABLE,
+  allowModels: ['claude-fable-5-2'],
+  kinds: {
+    build: { model: 'model-large', effort: 'medium', for: 'new builds' },
+    tooling: { model: 'model-medium', effort: 'high', for: 'tooling' },
+    barred: { model: 'x-fable-9', effort: 'low', for: 'never offered' },
+  },
+};
+
+function watcher(dir, name, body) {
+  const file = join(dir, name);
+  writeFileSync(file, `let t = ''; process.stdin.on('data', (c) => (t += c)); process.stdin.on('end', () => { const event = JSON.parse(t); ${body} });`);
+  return { command: [process.execPath, file], timeoutMs: 600 };
+}
+
+const watchLines = (s) => (existsSync(join(s.dir, 'start-watch.jsonl')) ? readFileSync(join(s.dir, 'start-watch.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+
+function startWith(startWatch) {
+  const s = scratch({ table: { ...TABLE, startWatch } });
+  const r = run(s, ['start', '--here', '--kind', 'build', '--', '--spec', 'Build the card.', '--agent', 'a']);
+  const launched = existsSync(`${s.state}.log`) && readFileSync(`${s.state}.log`, 'utf8').includes('orchestration worker-start');
+  return { s, r, launched };
+}
+
+test('start watch: the choice set is the table models plus allowModels, and a barred model is never offered', () => {
+  const choices = watchChoices(WATCH_TABLE);
+  assert.deepEqual(Object.keys(choices.models), ['model-large', 'model-medium', 'claude-fable-5-2']);
+  assert.equal(choices.models['model-large'], 'new builds');
+  assert.deepEqual(Object.keys(choices.efforts), ['medium', 'high', 'low']);
+  assert.deepEqual(Object.keys(watchChoices({ ...WATCH_TABLE, allowModels: undefined }).models), ['model-large', 'model-medium']);
+});
+
+test('start watch: Jev agreeing and disagreeing both log the record and both still launch', () => {
+  const agree = 'console.log(JSON.stringify({ status: "ok", jev: event.table, confidence: { model: 0.9, effort: 0.8 }, agree: { model: true, effort: true, both: true } }));';
+  const disagree = 'console.log(JSON.stringify({ status: "ok", jev: { model: "model-small", effort: "low" }, confidence: { model: 0.7, effort: 0.6 }, agree: { model: false, effort: false, both: false } }));';
+  for (const [name, body, both] of [['agree', agree, true], ['disagree', disagree, false]]) {
+    const s0 = scratch();
+    const { s, r, launched } = startWith(watcher(s0.dir, `${name}.mjs`, body));
+    assert.equal(r.code, 0, r.err);
+    assert.ok(launched, name);
+    const [line] = watchLines(s);
+    assert.equal(line.status, 'ok');
+    assert.equal(line.kind, 'build');
+    assert.deepEqual(line.table, { model: 'model-large', effort: 'medium' });
+    assert.equal(line.agree.both, both);
+    assert.equal(typeof line.confidence.model, 'number');
+    assert.match(line.ts, /^\d{4}-\d\d-\d\dT/);
+  }
+});
+
+test('start watch: the watcher sees the kind, the table pick, the brief and the closed choice set', () => {
+  const s0 = scratch();
+  const seen = join(s0.dir, 'seen.json');
+  const { launched } = startWith(watcher(s0.dir, 'seen.mjs', `process.getBuiltinModule('node:fs').writeFileSync(${JSON.stringify(seen)}, JSON.stringify(event)); console.log('{"status":"ok"}');`));
+  assert.ok(launched);
+  const event = JSON.parse(readFileSync(seen, 'utf8'));
+  assert.equal(event.kind, 'build');
+  assert.deepEqual(event.table, { model: 'model-large', effort: 'medium' });
+  assert.equal(event.spec, 'Build the card.');
+  assert.deepEqual(Object.keys(event.models), ['model-large', 'model-medium', 'model-small']);
+});
+
+test('start watch: a crash, a timeout, bad output and a missing command are logged as failed and the worker still launches', () => {
+  const s0 = scratch();
+  const cases = {
+    crash: watcher(s0.dir, 'crash.mjs', 'process.exit(3);'),
+    timeout: { ...watcher(s0.dir, 'slow.mjs', 'setTimeout(() => console.log("{}"), 5000);'), timeoutMs: 300 },
+    garbage: watcher(s0.dir, 'garbage.mjs', 'console.log("not json");'),
+    noStatus: watcher(s0.dir, 'nostatus.mjs', 'console.log("{}");'),
+    missing: { command: [join(s0.dir, 'no-such-command')] },
+  };
+  for (const [name, startWatch] of Object.entries(cases)) {
+    const { s, r, launched } = startWith(startWatch);
+    assert.equal(r.code, 0, `${name}: ${r.err}`);
+    assert.ok(launched, name);
+    const [line] = watchLines(s);
+    assert.equal(line.status, 'failed', name);
+    assert.ok(line.error, name);
+  }
+});
+
+test('start watch: a table pick outside the choice set is logged as skipped and runs no watcher', () => {
+  const s0 = scratch();
+  const marker = join(s0.dir, 'ran');
+  const startWatch = watcher(s0.dir, 'mark.mjs', `process.getBuiltinModule('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x'); console.log('{"status":"ok"}');`);
+  const config = { ...TABLE, startWatch };
+  const log = join(s0.dir, 'skip.jsonl');
+  const line = runStartWatch(config, { kind: null, model: 'hand-passed-model', effort: 'medium', spec: 'x' }, log);
+  assert.equal(line.status, 'skipped');
+  assert.equal(existsSync(marker), false);
+  assert.equal(runStartWatch(config, { kind: 'build', model: 'model-large', effort: 'medium', spec: 'x' }, log).status, 'ok');
+  assert.equal(existsSync(marker), true);
+});
+
+test('start watch: it is off without a startWatch entry, on a dry run, and when the pair is missing', () => {
+  const s = scratch();
+  assert.equal(run(s, ['start', '--here', '--kind', 'build', '--', '--spec', 'x', '--agent', 'a']).code, 0);
+  assert.equal(watchLines(s).length, 0);
+  const watched = scratch({ table: { ...TABLE, startWatch: watcher(s.dir, 'w.mjs', 'console.log("{}");') } });
+  assert.equal(run(watched, ['start', '--dry-run', '--here', '--kind', 'build', '--', '--spec', 'x', '--agent', 'a']).code, 0);
+  assert.equal(watchLines(watched).length, 0);
+  assert.equal(runStartWatch({ startWatch: watcher(s.dir, 'w.mjs', 'console.log("{}");') }, { kind: 'build' }, join(s.dir, 'x.jsonl')), null);
+  assert.equal(existsSync(join(s.dir, 'x.jsonl')), false);
 });
