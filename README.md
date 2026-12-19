@@ -13,8 +13,13 @@ Agent skills that run in any harness that reads the [Agent Skills spec](https://
 | `youtube` | `youtube-transcript` finds a YouTube video from a link, a title or a photo of the player, and saves its timestamped transcript to a file for summaries and quotes. `youtube-later` lists your own "Later" playlist through gog and hands a saved video to `youtube-transcript`. See its [README](plugins/youtube/README.md). |
 | `choosing-a-model` | Picks a model tier and reasoning effort for a job by capability, speed and cost, starts efficiency-first or capability-first, and settles the pick with an eval. See its [README](plugins/choosing-a-model/README.md). |
 | `prompt-craft` | `spec` interviews you for the goal behind a task and writes a small spec with criteria set before the work. `skill-audit` checks a skill against the rules for triggering, one job, scripts and a lessons loop. `wiki` compiles saved sources into a linked markdown wiki and lints it. See its [README](plugins/prompt-craft/README.md). |
+| `orca` | `orca-unwind` winds an Orca orchestration run down to the coordinator session on every environment it used. It settles workers in order, sorts each worktree into safe, back up first or leave alone, bundles unpushed work and removes the rest through Orca. `orca-bot` writes the user's standing rules into an Orca bot's memory from a private rules file, and `orca-models` reports and refreshes the model table `orca-mode` reads. See its [README](plugins/orca/README.md). |
+| `claudecode-styles` | Claude Code only. Output styles. `Sectioned Brief` puts the answer first, then short headed sections of one-line bullets for a reader who scans. See its [README](plugins/claudecode-styles/README.md). |
+| `ping` | Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice. A script decides every message from pull request data and channel history, and the agent sends each one verbatim. Previews by default. See its [README](plugins/ping/README.md). |
+| `babysit-sweep` | Reads every open pull request of the user in a few batched calls, gives each a verdict, and runs the babysit skill only on the ones that need work, on a heartbeat. See its [README](plugins/babysit-sweep/README.md). |
+| `meetings` | Ships Amie as an MCP server, so calendar events, todos, meeting notes and Gmail drafts arrive with your other plugins. See its [README](plugins/meetings/README.md). |
 
-| `orca` | `orca-unwind` winds an Orca orchestration run down to the coordinator session on every environment it used. It settles workers in order, sorts each worktree into safe, back up first or leave alone, bundles unpushed work and removes the rest through Orca. `orca-bot` writes the user's standing rules into an Orca bot's memory from a private rules file, and `orca-models` reports and refreshes the model table `orca-mode` reads. See its [README](plugins/orca/README.md). | | `claudecode-styles` | Claude Code only. Output styles. `Sectioned Brief` puts the answer first, then short headed sections of one-line bullets for a reader who scans. See its [README](plugins/claudecode-styles/README.md). | | `ping` | Posts pull request review asks to a team chat channel in one fixed format, reusing earlier threads and never pinging twice. A script decides every message from pull request data and channel history, and the agent sends each one verbatim. Previews by default. See its [README](plugins/ping/README.md). | | `babysit-sweep` | Reads every open pull request of the user in a few batched calls, gives each a verdict, and runs the babysit skill only on the ones that need work, on a heartbeat. See its [README](plugins/babysit-sweep/README.md). | | `claudecode-ping-guard` | Claude Code only. Blocks any message to the ping channel that is not an unsent action from the `ping` plan. See its [README](plugins/claudecode-ping-guard/README.md). | Invoke `standards` as `/standards [command] [scope]`:
+Invoke `standards` as `/standards [command] [scope]`:
 
 - `command` is one of `mine`, `write`, `review`, `prune` or `doctor`. With no argument, the skill shows a menu and waits.
 - `scope` is a path or glob, an area from the generated standards, or a § number such as `§2`. A scope with no command runs `review` on it.
@@ -46,6 +51,11 @@ The `review` pass showed no lift over a plain review in our tests on two repos, 
 /plugin install youtube@jawsome-agents
 /plugin install choosing-a-model@jawsome-agents
 /plugin install prompt-craft@jawsome-agents
+/plugin install orca@jawsome-agents
+/plugin install ping@jawsome-agents
+/plugin install babysit-sweep@jawsome-agents
+/plugin install claudecode-styles@jawsome-agents
+/plugin install meetings@jawsome-agents
 ```
 
 ### Every other harness
@@ -56,7 +66,8 @@ npx skills add JawsomeJason/jawsome-agents --skill pocket-card-rules --skill poc
 npx skills add JawsomeJason/jawsome-agents --skill reference-measure
 npx skills add JawsomeJason/jawsome-agents --skill youtube-transcript
 npx skills add JawsomeJason/jawsome-agents --skill ping
-npx skills add JawsomeJason/jawsome-agents --skill orca-unwind --skill orca-bot --skill orca-models
+npx skills add JawsomeJason/jawsome-agents --skill orca-mode --skill orca-unwind --skill orca-bot --skill orca-models
+npx skills add JawsomeJason/jawsome-agents --skill babysit-sweep
 npx skills add JawsomeJason/jawsome-agents --skill spec --skill skill-audit --skill wiki
 ```
 

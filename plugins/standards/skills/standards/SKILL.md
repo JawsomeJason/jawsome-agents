@@ -1,6 +1,6 @@
 ---
 name: standards
-description: Turns a repo's code review history into numbered coding standards that agents load while they write code there. Use when writing or auditing coding standards or conventions from review history (mine, write), adding a standards pass to the review of a diff, branch or pull request (review), pruning standards that agents already follow unprompted (prune), or checking standards for drift, such as rules whose files are gone or prune data measured on an older default model (doctor). Reach for it even when the ask is one rule or one review comment. `roobet-priorities:knowledge-loop` wins for the twice-monthly proposal run.
+description: Turns a repo's code review history into numbered coding standards that agents load while they write code there. Use when writing or auditing coding standards or conventions from review history (mine, write), adding a standards pass to the review of a diff, branch or pull request (review), pruning standards that agents already follow unprompted (prune), or checking standards for drift, such as rules whose files are gone or prune data measured on an older default model (doctor). Reach for it even when the ask is one rule or one review comment. a knowledge-loop skill wins for the twice-monthly proposal run.
 argument-hint: "[mine|write|review|prune|doctor] [path|area|§]"
 ---
 
