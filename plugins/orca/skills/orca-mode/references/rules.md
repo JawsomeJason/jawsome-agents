@@ -70,6 +70,10 @@ A worker follows its brief over later mail, so a rule missing from the brief is 
 
 The base branch is read from the repo because a repo can open its pull requests against a release branch while its default branch goes stale. A worker told to branch from the default branch then diffs against files the release branch already has and reports changes it never made. The review line names no skill because a skill only one repo has fails in every other repo. The subagent line exists because a required skill that spawns its own subagent cannot finish when a blanket helper ban stops the spawn, and the review gets done by hand.
 
+## Design values
+
+A brief that quotes opacities, colors or sizes beside a design-tool node, with no file key and no tool name, carries values someone copied from a reviewer note, not from the node. A worker builds to those values and the result misses the design. The rule makes the coordinator read the node, or tell the worker to.
+
 ## Ports
 
 Workers that pick a port by hand collide, and a number picked from a brief such as "a free port above 6110" goes stale as soon as another worker takes it. A lease file per machine, written under a lock, hands each worktree one port and returns it on a rerun, so parallel workers never choose the same one. It skips a port that is listening, whoever holds it, because a lease is no proof that the port is free. It drops the lease of a worktree whose folder is gone. The ranges live in the table's `ports` key, because the free range differs between machines: `range` is what a lease may use, `watch` is what `sweep` inspects, and `commands` names the processes `sweep` may stop (default `node`).

@@ -78,7 +78,7 @@ Each refusal names its rule and the fix. [Why each exists](references/rules.md).
 - `model-barred`: no start on a barred model family unless the table's `allowModels` lists that exact model ID. `--override-model` does not lift it. [Why](references/rules.md#barred-model).
 - `review-model`, `pstack-pool`: no review start on a model the table's `reviewNever` lists, and none while the pstack model sheet lists such a model in a reviewer or judge pool. [Why](references/rules.md#review-model).
 - `brief`: the brief carries every line the table's `briefMustInclude` lists.
-- `figma-values`: a brief with a Figma node link and numeric visual values (opacity, color, size) names the Figma file key or a Figma tool, so the values were read from the node.
+- `design-values`: a brief with a design-tool node link and numeric visual values (opacity, color, size) names the file key or the tool that reads the node, so the values were read from the node. [Why](references/rules.md#design-values).
 - `helpers-released`: no `worker_done` while a helper is unreleased.
 - `stop-line`: below the table's `stopLine`, no `gh pr ready`, `gh pr merge`, non-draft `gh pr create` or the matching API mutations, in any session, bots included. Repos under `stopLineExempt` are outside it, and so are the exact PRs in `stopLineTrial` (`owner/repo#number`). Only a coordinator outside a bot's folder may pass `ORCA_STOP_LINE_OVERRIDE="<the user's words>"`.
 - `ci-suite`: no whole test suite on this machine (`pnpm test`, `vitest run` with no paths, `nx run-many -t test`, `turbo run test`, and a whole package's suite). Tests for named files and `--changed` pass.
