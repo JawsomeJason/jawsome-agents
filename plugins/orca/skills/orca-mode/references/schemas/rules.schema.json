@@ -14,6 +14,7 @@
     },
     "briefMustInclude": { "type": "array", "items": { "type": "string" }, "description": "Text every worker brief must contain." },
     "stopLine": { "enum": ["green-draft", "ready", "merge"], "description": "How far any agent may move a PR. The hook refuses gh calls past it. Default green-draft." },
+    "allowModels": { "type": "array", "items": { "type": "string" }, "description": "Exact model IDs (case-insensitive) the user allows although their family is barred. Absent by default. Read by the start check and by the claudecode-smart-usage block-fable hook." },
     "reviewNever": { "type": "array", "items": { "type": "string" }, "description": "Model names (substring, case-insensitive) a review worker never runs on. Refused on a review start, even with --override-model, and in a reviewer or judge pool of the pstack model sheet. Default none." },
     "stopLineTrial": { "type": "array", "items": { "type": "string", "pattern": "^[^/]+/[^/#]+#\\d+$" }, "description": "owner/repo#number entries. Ready and merge calls on exactly these PRs pass the stop line; a call whose PR number cannot be read stays blocked." },
     "stopLineExempt": { "type": "array", "items": { "type": "string" }, "description": "owner/ or owner/repo prefixes the stop line does not cover." },

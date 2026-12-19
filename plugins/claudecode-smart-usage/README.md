@@ -4,6 +4,7 @@ A Claude Code plugin that spends reasoning effort where it pays. It does two thi
 
 - **Auto effort.** When you send a prompt, a mod asks TypeSafe's Jev judgment model which effort fits the task (`low`, `medium`, `high`, `xhigh` or `max`) and applies it to that turn.
 - **Deliberate subagents.** A hook blocks any subagent spawn that leaves out its model or effort, and answers with the model tiers and effort levels to pick from. A fork is exempt, since it always runs on the parent's model and effort.
+- **No Fable.** A second hook blocks a subagent spawn, and a `claude ... --model` launch in a shell command, that names a Fable model. To allow one, add its exact model ID to `allowModels` in the orca-mode model table, the file `ORCA_MODE_CONFIG` names or else `~/.config/orca-mode/models.json`. The table has no such key by default.
 
 `hooks/tiers.ts` is the one source for both: the effort levels the mod asks about and the model tiers the hook prints.
 
@@ -53,6 +54,7 @@ The mod API can rewrite the effort of each model request, but it has no call tha
 claude plugin validate plugins/claudecode-smart-usage
 claude plugin test plugins/claudecode-smart-usage             # the mod's engine tests
 bats plugins/claudecode-smart-usage/tests/require-agent-tier.bats
+bats plugins/claudecode-smart-usage/tests/block-fable.bats
 bun plugins/claudecode-smart-usage/scripts/eval.ts            # live Jev picks for six reference prompts; needs the key
 ```
 

@@ -449,8 +449,19 @@ test('the brief check requires the base branch, pre-PR review and required-skill
   assert.deepEqual(check(lines.join(' ')).filter((p) => p.rule === 'brief'), []);
 });
 
+test('a start on a Fable model is refused unless the table allows that exact ID; other models pass', () => {
+  const check = (model, config = TABLE, overrides = {}) =>
+    checkStart({ '--model': model, '--effort': 'medium', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x' }, { role: 'coordinator', config, via: 'wrapper', spec: 'x', overrides }).map((p) => p.rule);
+  for (const model of ['claude-fable-5-2', 'FABLE', 'x-Fable-y']) assert.deepEqual(check(model, TABLE, { model: 'words' }), ['model-barred']);
+  for (const model of ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5']) assert.deepEqual(check(model, TABLE, { model: 'words' }), []);
+  const allowed = { ...TABLE, allowModels: ['Claude-Fable-5-2'] };
+  assert.deepEqual(check('claude-fable-5-2', allowed, { model: 'words' }), []);
+  assert.deepEqual(check('claude-fable-5-3', allowed, { model: 'words' }), ['model-barred']);
+  assert.match(checkStart({ '--model': 'claude-fable-5-2', '--effort': 'medium', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x' }, { role: 'coordinator', config: TABLE, via: 'wrapper', spec: 'x', overrides: { model: 'words' } })[0].message, /allowModels/);
+});
+
 test('a review start never runs on Fable, even with an override; build starts and other review models pass', () => {
-  const config = { ...TABLE, reviewNever: ['fable'], kinds: { ...TABLE.kinds, review: { model: 'claude-opus-5-5', effort: 'medium' } } };
+  const config = { ...TABLE, reviewNever: ['fable'], allowModels: ['claude-fable-5-2'], kinds: { ...TABLE.kinds, review: { model: 'claude-opus-5-5', effort: 'medium' } } };
   const check = (model, extra = {}, spec = 'Do the work.') => checkStart({ '--model': model, '--effort': 'medium', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x', ...extra }, { role: 'coordinator', config, via: 'wrapper', spec, overrides: { model: 'the user said so' } });
   const rules = (problems) => problems.map((p) => p.rule);
   assert.deepEqual(rules(check('claude-fable-5-2')), []);
@@ -477,7 +488,7 @@ test('a review start is refused while the pstack sheet lists fable in a reviewer
 
 test('with an empty reviewNever a Fable review start and a Fable pool pass', () => {
   const flags = { '--model': 'claude-fable-5-2', '--effort': 'medium', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x' };
-  const config = { ...TABLE, kinds: { ...TABLE.kinds, review: { model: 'claude-fable-5-2', effort: 'medium' } } };
+  const config = { ...TABLE, allowModels: ['claude-fable-5-2'], kinds: { ...TABLE.kinds, review: { model: 'claude-fable-5-2', effort: 'medium' } } };
   const start = (cfg) => checkStart(flags, { role: 'coordinator', config: cfg, via: 'wrapper', spec: 'Review PR 12.', kind: 'review', pstackModels: 'interrogate reviewers: opus, fable\n' });
   assert.deepEqual(start(config), []);
   assert.deepEqual(start({ ...config, reviewNever: [] }), []);

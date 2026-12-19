@@ -22,10 +22,6 @@ export default {
     "opus": {
       "effort": "medium",
       "when": "Judgment: vague intent, design, review, anything that must be right the first time."
-    },
-    "fable": {
-      "effort": "high",
-      "when": "One genuinely hard problem (gnarly bug, subtle algorithm), never a fan-out."
     }
   }
 }

@@ -16,7 +16,7 @@
     {
       "name": "claudecode-smart-usage",
       "description": "Picks the reasoning effort for each prompt you send, and makes every subagent spawn name its model and effort on purpose.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "source": "./plugins/claudecode-smart-usage"
     },
     {
@@ -82,7 +82,7 @@
     {
       "name": "orca",
       "description": "Runs Orca orchestration by its rules: orca-mode finds each session's role and starts, places and nests workers through scripts that refuse rule-breaking starts; orca-unwind winds a run down without losing work; orca-bot gives an Orca bot the user's standing rules; orca-models reports and refreshes the model table.",
-      "version": "0.5.3",
+      "version": "0.6.0",
       "source": "./plugins/orca",
       "skills": ["./skills/orca-mode", "./skills/orca-unwind", "./skills/orca-bot", "./skills/orca-models"]
     },

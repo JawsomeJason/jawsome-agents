@@ -32,7 +32,7 @@ for lvl, when in t["efforts"].items():
     print(f"  {lvl:<6}  {when}")
 EOF
 )
-[ -n "$guide" ] || guide="Model tiers: haiku+low trivial, sonnet+high well-specified, opus+medium judgment, fable+high one hard task. (No readable tiers file at $TIERS.)"
+[ -n "$guide" ] || guide="Model tiers: haiku+low trivial, sonnet+high well-specified, opus+medium judgment. (No readable tiers file at $TIERS.)"
 
 cat >&2 <<EOF
 Subagent spawn blocked: set ${missing[*]} explicitly. The user asks for a deliberate model
