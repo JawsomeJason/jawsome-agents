@@ -63,6 +63,7 @@ node --test 'plugins/babysit-sweep/tests/*.test.mjs'  # babysit-sweep
 node --test 'plugins/orca/tests/*.test.mjs'  # orca
 node --test plugins/orca/skills/orca-bot/scripts/setup.test.mjs  # orca-bot
 node --test 'plugins/claudecode-styles/tests/*.test.mjs'  # claudecode-styles
+node --test 'plugins/claudecode-smart-usage/tests/*.test.mjs'  # claudecode-smart-usage watcher
 node --test 'plugins/youtube/tests/*.test.mjs'  # youtube
 ```
 

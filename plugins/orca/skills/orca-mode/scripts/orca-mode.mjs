@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { relative } from 'node:path';
 import { leasePort, releaseWorktrees, runningIn, sweepOrphans } from './ports.mjs';
+import { runStartWatch } from './watch.mjs';
 import { checkCommand, checkDone, checkServers, checkStart, findCalls, kindFor, loadConfig, loadPstackModels, readSpec, WRAPPER } from './rules.mjs';
 
 const ORCA = process.env.ORCA_MODE_ORCA || process.env.ORCA_CLI_COMMAND || 'orca';
@@ -231,6 +232,7 @@ function cmdStart(argv, asJson) {
   const record = { role, kind: kindFor(config, flags['--model'], flags['--effort']), placement: placement && { environment: placement.env.name, tried: placement.tried, override: placement.override ?? null }, overrides, command: [ORCA, ...args] };
   if (opts['--dry-run']) return report(record, asJson, `dry run: ${JSON.stringify(record)}`);
   process.stderr.write(`orca-mode start: ${JSON.stringify(record)}\n`);
+  runStartWatch(config, { kind: record.kind, model: flags['--model'], effort: flags['--effort'], spec: readSpec(flags) });
   const r = spawnSync(ORCA, args, { stdio: 'inherit' });
   process.exitCode = r.status ?? 1;
 }

@@ -46,6 +46,24 @@ A review worker never runs on a model the table's `reviewNever` lists. The wrapp
 
 They also refuse a review start while the pstack model sheet lists such a model on a reviewer or judge line, because an inline `/pstack:interrogate` then sends work to that reviewer. `PSTACK_MODELS_PATH` sets the sheet's path. Runner lines and the `strongest judgment` line are not reviewer pools. `/setup-pstack` rewrites the whole sheet, so remove the model from those lines again after you run it.
 
+## Start watch
+
+A second opinion on the table's picks is worth having before anyone lets it decide, so `start` can ask a watcher. It never blocks: a model that disagrees with the table changes nothing, and a worker starts although the watcher fails.
+
+The table's `startWatch` is `{ "command": [<argv>], "timeoutMs": <number> }`, with a 6000 ms default timeout. Just before the launch, `start` runs the command with this event on stdin:
+
+```json
+{
+  "kind": "build",
+  "table": { "model": "<id>", "effort": "<level>" },
+  "spec": "<brief, first 6000 characters>",
+  "models": { "<id>": "<what the table uses it for>" },
+  "efforts": { "<level>": "<what the table uses it for>" }
+}
+```
+
+`models` holds the table's models plus `allowModels`, and never a barred model. The watcher prints one JSON line. `start` adds `ts`, `kind`, `table` and `ms`, and appends the result to `start-watch.jsonl`, in `~/.config/orca-mode/` or at `ORCA_MODE_WATCH_LOG`. A non-zero exit, a timeout or output that is not one JSON object becomes `{ "status": "failed", "error": "..." }`. A dry run and a start with no model or effort skip the watcher.
+
 ## Brief
 
 A worker follows its brief over later mail, so a rule missing from the brief is a rule the worker never follows. The table lists the lines every brief must carry. The wrapper and the hook refuse a brief without them.

@@ -8,6 +8,8 @@ A Claude Code plugin that spends reasoning effort where it pays. It does two thi
 
 `hooks/tiers.ts` is the one source for both: the effort levels the mod asks about and the model tiers the hook prints.
 
+- **Watch-only model check.** A script, `scripts/jev-watch/jev-watch.mjs`, asks Jev whether it agrees with the model and effort the orca-mode table picked for a worker, and logs the answer. It never blocks or changes a start. See [Watch worker model picks](#watch-worker-model-picks).
+
 It works in Claude Code only. It is a mod and hooks, with no portable skills, so `npx skills add` finds nothing in it.
 
 ## Install
@@ -38,11 +40,45 @@ Set these in `/config`, or under `pluginConfigs` in your settings file.
 
 Copy the object in `hooks/tiers.ts` into a JSON file, edit the effort descriptions or the model tiers, and set `tiersFile` to its path. The mod reads `efforts` from it, and the hook reads both `efforts` and `models`. A file that can't be read or parsed falls back to `hooks/tiers.ts`.
 
+## Watch worker model picks
+
+`orca-mode.mjs start` can run a watcher just before it launches a worker. This one sends Jev the brief and the worker's kind, and asks two `choice` questions through the TypeSafe SDK, pinned to `jev-1.16.0` with no retries and a 5 second budget: which model, and which effort. The choices are exactly the models and efforts in the orca-mode table, plus `allowModels`, and never a barred model. The worker starts whatever Jev says, and also when the call fails or times out.
+
+Set it up once:
+
+1. Install the SDK outside the repo, since plugins ship no `node_modules`: `npm install --prefix ~/.config/orca-mode/jev-watch --no-package-lock @typesafe-ai/sdk@0.7.0`. It needs Node 22 or newer. `JEV_WATCH_SDK_DIR` names a different install folder.
+2. Add this to the orca-mode model table, with the path of your checkout:
+
+```json
+"startWatch": { "command": ["node", "<checkout>/plugins/claudecode-smart-usage/scripts/jev-watch/jev-watch.mjs"], "timeoutMs": 6000 }
+```
+
+The script reads `TYPESAFE_API_KEY` from the environment. Without it, on macOS, it reads the login keychain entry with service `TypeSafe API` and account `TYPESAFE_API_KEY`. It hands the key to the client in memory only, so the key is never exported, written or logged.
+
+Each start appends one line to `~/.config/orca-mode/start-watch.jsonl`, or to the file `ORCA_MODE_WATCH_LOG` names:
+
+```json
+{
+  "status": "ok",
+  "jev": { "model": "claude-opus-5-5", "effort": "medium" },
+  "confidence": { "model": 0.91, "effort": 0.64 },
+  "agree": { "model": true, "effort": true, "both": true },
+  "jevModel": "jev-1.16.0",
+  "ts": "2026-12-19T18:40:00.000Z",
+  "kind": "build",
+  "table": { "model": "claude-opus-5-5", "effort": "medium" },
+  "ms": 812
+}
+```
+
+`status` is `ok`, `error`, `timeout`, `no-key`, `sdk-missing` (step 1 was skipped) or `failed`, and every status except `ok` carries no `jev`, `confidence` or `agree`. `error` and `failed` add an `error` text. `kind` is `null` when the start named no kind. Count agreement with `jq -s 'map(select(.status=="ok")) | group_by(.agree.both) | map({both: .[0].agree.both, n: length})' ~/.config/orca-mode/start-watch.jsonl`.
+
 ## What it needs and costs
 
 - **Auto effort** needs `TYPESAFE_API_KEY` in the environment Claude Code starts from. It is optional: without the key, or without a network, the mod stays silent and the session keeps its own effort.
 - Each prompt you type costs one Jev call, except short follow-ups under `skipUnder`. The call sends the prompt text, plus the previous prompt when it came within 15 minutes, to `https://api.typesafe.ai/v1/systemone` and nowhere else.
 - **Deliberate subagents** needs `python3` on the path and no key.
+- **The watcher** costs one Jev call per worker start, sending the brief's first 6000 characters to `https://api.typesafe.ai/v1/systemone` and nowhere else.
 
 ## Limits
 
@@ -55,6 +91,7 @@ claude plugin validate plugins/claudecode-smart-usage
 claude plugin test plugins/claudecode-smart-usage             # the mod's engine tests
 bats plugins/claudecode-smart-usage/tests/require-agent-tier.bats
 bats plugins/claudecode-smart-usage/tests/block-fable.bats
+node --test 'plugins/claudecode-smart-usage/tests/*.test.mjs'   # the watcher
 bun plugins/claudecode-smart-usage/scripts/eval.ts            # live Jev picks for six reference prompts; needs the key
 ```
 
