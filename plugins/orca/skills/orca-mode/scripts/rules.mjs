@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export const CONFIG_PATH = process.env.ORCA_MODE_CONFIG || join(homedir(), '.config', 'orca-mode', 'models.json');
 
@@ -14,6 +14,21 @@ export function loadConfig(path = CONFIG_PATH) {
   if (!existsSync(path)) return { kinds: {}, briefMustInclude: [], headroom: {}, probes: {}, missing: path };
   const config = JSON.parse(readFileSync(path, 'utf8'));
   return { kinds: {}, briefMustInclude: [], headroom: {}, probes: {}, ...config };
+}
+
+export const BOT_MODELS_PATH = process.env.ORCA_BOT_MODELS || join(homedir(), '.claude', 'orca-bot-models.json');
+const BOTS_DIR = process.env.ORCA_BOTS_DIR || join(homedir(), '.orca', 'bots');
+
+export function botPick(cwd = process.cwd()) {
+  const rel = relative(BOTS_DIR, resolve(cwd));
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
+  const folder = rel.split(sep)[0];
+  try {
+    const { model, effort } = JSON.parse(readFileSync(BOT_MODELS_PATH, 'utf8')).bots?.[folder] ?? {};
+    return typeof model === 'string' && typeof effort === 'string' ? { folder, model, effort } : null;
+  } catch {
+    return null;
+  }
 }
 
 export const BARRED_MODEL = 'fable';
@@ -171,7 +186,7 @@ export function isReviewStart(flags, { kind, spec }) {
   return REVIEW_WORDS.test([...titles, ...(spec ?? '').split('\n').filter((l) => l.trim()).slice(0, 2)].join('\n'));
 }
 
-export function checkStart(flags, { role, config, via, spec, overrides = {}, dynamic = false, kind, pstackModels = '' }) {
+export function checkStart(flags, { role, config, via, spec, overrides = {}, dynamic = false, kind, pstackModels = '', bot = null }) {
   const problems = [];
   const add = (rule, message) => problems.push({ rule, message });
   if (flags['--help']) return problems;
@@ -184,7 +199,9 @@ export function checkStart(flags, { role, config, via, spec, overrides = {}, dyn
   if (!flags['--task'] && !flags['--spec'] && !flags['--spec-file'] && !flags['--retry-of']) add('spec', 'Pass the brief with --spec-file <path> (or --spec, or --task for an existing task).');
   if (!reuse && (!flags['--model'] || !flags['--effort'])) {
     add('model-effort', `Pass both --model and --effort; without them the worker runs on the app default. Pick from the table: ${tableLine(config)}.`);
-  } else if (!reuse && !overrides.model && Object.keys(config.kinds).length && !kindFor(config, flags['--model'], flags['--effort'])) {
+  } else if (!reuse && bot && (flags['--model'] !== bot.model || flags['--effort'] !== bot.effort)) {
+    add('bot-pick', `--model ${flags['--model']} --effort ${flags['--effort']} differs from the ${bot.folder} bot's pick (--model ${bot.model} --effort ${bot.effort}). Harness owns each bot's model and effort (skills/bot-models in Harness's home), so a bot's workers run on its pick. Drop --model and --effort, or pass the pick.`);
+  } else if (!reuse && !bot && !overrides.model && Object.keys(config.kinds).length && !kindFor(config, flags['--model'], flags['--effort'])) {
     add('model-table', `--model ${flags['--model']} --effort ${flags['--effort']} is not a pair in the model table. Use one of: ${tableLine(config)}. If the user named this model, start through the wrapper with --override-model "<the user's words>".`);
   }
   const barred = barredModelProblem(flags['--model'], config);

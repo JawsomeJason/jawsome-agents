@@ -39,7 +39,7 @@ function scratch({ workers = [], worktrees = [WT('me')], hosts = [], setups = {}
   return { dir, state, config };
 }
 
-const envOf = (s) => ({ ...process.env, ORCA_MODE_ORCA: FAKE, FAKE_ORCA_STATE: s.state, ORCA_MODE_CONFIG: s.config, ORCA_MODE_PORTS: join(s.dir, 'ports.json'), ORCA_MODE_WATCH_LOG: join(s.dir, 'start-watch.jsonl') });
+const envOf = (s) => ({ ...process.env, ORCA_MODE_ORCA: FAKE, FAKE_ORCA_STATE: s.state, ORCA_MODE_CONFIG: s.config, ORCA_MODE_PORTS: join(s.dir, 'ports.json'), ORCA_MODE_WATCH_LOG: join(s.dir, 'start-watch.jsonl'), ORCA_BOTS_DIR: join(realpathSync(s.dir), 'bots'), ORCA_BOT_MODELS: join(s.dir, 'bot-models.json') });
 
 function run(s, args, { input, handle, cwd } = {}) {
   const env = envOf(s);
@@ -122,6 +122,52 @@ test('worker_done is refused while a helper is unreleased and allowed after rele
   assert.match(hook(s, done, ME), /\[helpers-released\].*h1/);
   const s2 = scratch({ workers: [...asWorker(), { ...helper, terminalState: 'released' }] });
   assert.equal(hook(s2, done, ME), null);
+});
+
+function botScratch(pick) {
+  const s = scratch();
+  const cwd = join(realpathSync(s.dir), 'bots', 'reviewer', 'sub');
+  mkdirSync(cwd, { recursive: true });
+  if (pick) writeFileSync(join(s.dir, 'bot-models.json'), JSON.stringify({ bots: { reviewer: pick } }));
+  return { s, cwd };
+}
+const PICK = { name: 'Reviewer', model: 'model-pick', effort: 'xhigh', rule: 'r', runs: 1 };
+const startDry = (s, cwd, ...args) => run(s, ['start', '--dry-run', '--json', ...args, '--', '--spec', 'x', '--agent', 'a'], { cwd });
+
+test('a bot caller starts workers on its pick and the kind is ignored', () => {
+  const { s, cwd } = botScratch(PICK);
+  const doc = JSON.parse(startDry(s, cwd, '--kind', 'build').out);
+  const cmd = doc.command.join(' ');
+  assert.ok(cmd.includes('--model model-pick') && cmd.includes('--effort xhigh') && !cmd.includes('model-large'));
+});
+
+test('a bot caller passing a model or effort that differs from its pick is refused, naming Harness', () => {
+  const { s, cwd } = botScratch(PICK);
+  for (const extra of [['--model', 'model-large'], ['--effort', 'low']]) {
+    const r = run(s, ['start', '--dry-run', '--json', '--', '--spec', 'x', '--agent', 'a', ...extra], { cwd });
+    assert.equal(r.code, 2);
+    const msg = JSON.parse(r.out).message;
+    assert.ok(msg.includes('[bot-pick]') && msg.includes('model-pick') && msg.includes('Harness owns'));
+  }
+  const same = run(s, ['start', '--dry-run', '--json', '--', '--spec', 'x', '--agent', 'a', '--model', 'model-pick', '--effort', 'xhigh'], { cwd });
+  assert.equal(same.code, 0);
+});
+
+test('a bot pick on the Fable model is refused', () => {
+  const { s, cwd } = botScratch({ ...PICK, model: 'claude-fable-5-2' });
+  const r = run(s, ['start', '--dry-run', '--json', '--', '--spec', 'x', '--agent', 'a'], { cwd });
+  assert.equal(r.code, 2);
+  assert.ok(JSON.parse(r.out).message.includes('[model-barred]'));
+});
+
+test('a caller outside the bots folder, or with no pick file, keeps the kind table', () => {
+  const { s, cwd } = botScratch(PICK);
+  const plain = JSON.parse(startDry(s, s.dir, '--kind', 'build').out);
+  assert.ok(plain.command.join(' ').includes('--model model-large'));
+  const noFile = botScratch(null);
+  const missing = JSON.parse(startDry(noFile.s, noFile.cwd, '--kind', 'build').out);
+  assert.ok(missing.command.join(' ').includes('--model model-large'));
+  assert.equal(run(noFile.s, ['start', '--dry-run', '--json', '--', '--spec', 'x', '--agent', 'a', '--model', 'model-medium', '--effort', 'high'], { cwd: noFile.cwd }).code, 0);
 });
 
 test('the wrapper places a primary on a remote environment first, nested, with the remote repo id', () => {

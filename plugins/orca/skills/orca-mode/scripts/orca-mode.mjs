@@ -6,14 +6,14 @@ import { homedir } from 'node:os';
 import { relative } from 'node:path';
 import { leasePort, releaseWorktrees, runningIn, sweepOrphans } from './ports.mjs';
 import { runStartWatch } from './watch.mjs';
-import { checkCommand, checkDone, checkServers, checkStart, findCalls, kindFor, loadConfig, loadPstackModels, readSpec, WRAPPER } from './rules.mjs';
+import { botPick, checkCommand, checkDone, checkServers, checkStart, findCalls, kindFor, loadConfig, loadPstackModels, readSpec, WRAPPER } from './rules.mjs';
 
 const ORCA = process.env.ORCA_MODE_ORCA || process.env.ORCA_CLI_COMMAND || 'orca';
 const USAGE = `Usage: orca-mode.mjs <verb> [options]
   role                     Print this session's role: coordinator, sub-orchestrator or worker.
   check -- <args>          Check worker-start arguments against the rules without starting anything.
   start [opts] -- <args>   Start a worker the way the rules require. Options:
-                             --kind <kind>                    take --model and --effort from the model table
+                             --kind <kind>                    take --model and --effort from the model table; a bot's own pick replaces it
                              --here                           place it on this machine with no headroom reading
                              --override-headroom "<words>"    with a named remote --on, start although its headroom says no; quote the user
                              --override-model "<words>"       allow a pair outside the table; quote the user
@@ -209,7 +209,11 @@ function cmdStart(argv, asJson) {
   const opts = optionsOf(mine);
   const config = loadConfig();
   let flags = optionsOf(rest);
-  if (opts['--kind']) {
+  const bot = botPick();
+  if (bot) {
+    flags['--model'] ??= bot.model;
+    flags['--effort'] ??= bot.effort;
+  } else if (opts['--kind']) {
     const k = config.kinds[opts['--kind']];
     if (!k) return fail(`Unknown --kind ${opts['--kind']}. Kinds: ${Object.keys(config.kinds).join(', ')}.`, asJson);
     flags['--model'] ??= k.model;
@@ -226,7 +230,7 @@ function cmdStart(argv, asJson) {
     flags['--environment'] ??= 'local';
     flags['--worktree'] ??= 'new-child';
   }
-  const problems = checkStart(flags, { role, config, via: 'wrapper', spec: readSpec(flags), overrides, kind: opts['--kind'], pstackModels: loadPstackModels() });
+  const problems = checkStart(flags, { role, config, via: 'wrapper', spec: readSpec(flags), overrides, kind: opts['--kind'], pstackModels: loadPstackModels(), bot });
   if (problems.length) return fail(problems.map((p) => `[${p.rule}] ${p.message}`).join('\n'), asJson, { problems });
   const args = ['orchestration', 'worker-start', ...flagsToArgs(flags)];
   const record = { role, kind: kindFor(config, flags['--model'], flags['--effort']), placement: placement && { environment: placement.env.name, tried: placement.tried, override: placement.override ?? null }, overrides, command: [ORCA, ...args] };
@@ -247,7 +251,7 @@ function cmdCheck(argv, asJson) {
   const opts = optionsOf(mine);
   const flags = optionsOf(rest);
   const role = opts['--role'] ?? detectRole().role;
-  const problems = checkStart(flags, { role, config: loadConfig(), via: opts['--via'] ?? 'hook', spec: readSpec(flags), pstackModels: loadPstackModels() });
+  const problems = checkStart(flags, { role, config: loadConfig(), via: opts['--via'] ?? 'hook', spec: readSpec(flags), pstackModels: loadPstackModels(), bot: botPick() });
   if (problems.length) process.exitCode = 2;
   report({ role, problems }, asJson, problems.length ? problems.map((p) => `[${p.rule}] ${p.message}`).join('\n') : 'ok');
 }
@@ -267,7 +271,7 @@ function cmdHook() {
   const problems = checkCommand(command, config, { cwd: event.cwd ?? process.cwd(), role: who.role });
   if (!calls.length && !problems.length) return;
   for (const call of calls) {
-    if (call.verb === 'worker-start') problems.push(...checkStart(call.flags, { role: who.role, config, via: 'hook', spec: readSpec(call.flags, event.cwd), dynamic: call.dynamic, pstackModels: loadPstackModels() }));
+    if (call.verb === 'worker-start') problems.push(...checkStart(call.flags, { role: who.role, config, via: 'hook', spec: readSpec(call.flags, event.cwd), dynamic: call.dynamic, pstackModels: loadPstackModels(), bot: botPick(event.cwd) }));
     else if (call.verb === 'worktree-rm') {
       const path = call.flags['--environment'] && call.flags['--environment'] !== 'local' ? null : selectorPath(call.flags['--worktree']);
       if (path) problems.push(...serversIn([path], path));
