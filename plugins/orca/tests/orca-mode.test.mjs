@@ -457,6 +457,7 @@ test('a start on a Fable model is refused unless the table allows that exact ID;
   const allowed = { ...TABLE, allowModels: ['Claude-Fable-5-2'] };
   assert.deepEqual(check('claude-fable-5-2', allowed, { model: 'words' }), []);
   assert.deepEqual(check('claude-fable-5-3', allowed, { model: 'words' }), ['model-barred']);
+  for (const bad of [null, 'claude-fable-5-2']) assert.deepEqual(check('claude-fable-5-2', { ...TABLE, allowModels: bad }, { model: 'words' }), ['model-barred']);
   assert.match(checkStart({ '--model': 'claude-fable-5-2', '--effort': 'medium', '--environment': 'local', '--worktree': 'new-child', '--spec': 'x' }, { role: 'coordinator', config: TABLE, via: 'wrapper', spec: 'x', overrides: { model: 'words' } })[0].message, /allowModels/);
 });
 

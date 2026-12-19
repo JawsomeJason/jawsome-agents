@@ -38,7 +38,7 @@ A start with no `--model` and `--effort` runs on the app default, which is neith
 
 ## Barred model
 
-The user bars one model family for every worker, subagent and reviewer, unless they allow it for a given use. Left to memory, a coordinator passes the barred ID anyway, so the wrapper and the hook refuse it. The user allows a model by adding its exact ID to the table's `allowModels`; the match ignores case, and neither `--override-model` nor an agent can lift it. The `claudecode-smart-usage` plugin's `block-fable.sh` hook applies the same list to subagent spawns and `claude --model` launches, reading the same table.
+The user bars one model family for every worker, subagent and reviewer, unless they allow it for a given use. Left to memory, a coordinator passes the barred ID anyway, so the wrapper and the hook refuse it. The user allows a model by adding its exact ID to the table's `allowModels`; the match ignores case, and neither `--override-model` nor an agent can lift it. The `claudecode-smart-usage` plugin's `block-fable.py` hook applies the same list to subagent spawns and `claude --model` launches, reading the same table.
 
 ## Review model
 

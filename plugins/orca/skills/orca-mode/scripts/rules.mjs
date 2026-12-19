@@ -21,7 +21,7 @@ export const BARRED_MODEL = 'fable';
 export function barredModelProblem(model, config) {
   const id = String(model ?? '');
   if (!id.toLowerCase().includes(BARRED_MODEL)) return null;
-  if ((config.allowModels ?? []).some((m) => String(m).toLowerCase() === id.toLowerCase())) return null;
+  if ((Array.isArray(config.allowModels) ? config.allowModels : []).some((m) => String(m).toLowerCase() === id.toLowerCase())) return null;
   return `--model ${id} is refused: the user bars the ${BARRED_MODEL} model family for every worker, subagent and reviewer unless they allow it for a given use. They allow it by adding the exact model ID to "allowModels" in the model table (${CONFIG_PATH}). Pick a model from the table.`;
 }
 
