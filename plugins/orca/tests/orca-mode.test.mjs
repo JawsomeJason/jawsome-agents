@@ -566,6 +566,7 @@ test('start watch: a crash, a timeout, bad output and a missing command are logg
     crash: watcher(s0.dir, 'crash.mjs', 'process.exit(3);'),
     timeout: { ...watcher(s0.dir, 'slow.mjs', 'setTimeout(() => console.log("{}"), 5000);'), timeoutMs: 300 },
     garbage: watcher(s0.dir, 'garbage.mjs', 'console.log("not json");'),
+    noStatus: watcher(s0.dir, 'nostatus.mjs', 'console.log("{}");'),
     missing: { command: [join(s0.dir, 'no-such-command')] },
   };
   for (const [name, startWatch] of Object.entries(cases)) {
@@ -576,6 +577,19 @@ test('start watch: a crash, a timeout, bad output and a missing command are logg
     assert.equal(line.status, 'failed', name);
     assert.ok(line.error, name);
   }
+});
+
+test('start watch: a table pick outside the choice set is logged as skipped and runs no watcher', () => {
+  const s0 = scratch();
+  const marker = join(s0.dir, 'ran');
+  const startWatch = watcher(s0.dir, 'mark.mjs', `process.getBuiltinModule('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x'); console.log('{"status":"ok"}');`);
+  const config = { ...TABLE, startWatch };
+  const log = join(s0.dir, 'skip.jsonl');
+  const line = runStartWatch(config, { kind: null, model: 'hand-passed-model', effort: 'medium', spec: 'x' }, log);
+  assert.equal(line.status, 'skipped');
+  assert.equal(existsSync(marker), false);
+  assert.equal(runStartWatch(config, { kind: 'build', model: 'model-large', effort: 'medium', spec: 'x' }, log).status, 'ok');
+  assert.equal(existsSync(marker), true);
 });
 
 test('start watch: it is off without a startWatch entry, on a dry run, and when the pair is missing', () => {

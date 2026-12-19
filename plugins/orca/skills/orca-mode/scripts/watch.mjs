@@ -44,15 +44,20 @@ export function runStartWatch(config, { kind, model, effort, spec }, logPath = W
   const started = Date.now();
   let record;
   try {
-    const event = { kind: kind ?? null, table: { model, effort }, spec: (spec ?? '').slice(0, SPEC_LIMIT), ...watchChoices(config) };
-    const r = spawnSync(watch.command[0], watch.command.slice(1), {
-      input: JSON.stringify(event),
-      encoding: 'utf8',
-      timeout: watch.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-      killSignal: 'SIGKILL',
-    });
-    const out = lastJsonLine(r.stdout);
-    record = r.error || r.status !== 0 || !out ? { status: 'failed', error: failure(r) } : out;
+    const choices = watchChoices(config);
+    const event = { kind: kind ?? null, table: { model, effort }, spec: (spec ?? '').slice(0, SPEC_LIMIT), ...choices };
+    if (!(model in choices.models) || !(effort in choices.efforts)) {
+      record = { status: 'skipped', error: 'the table pick is not in the choice set' };
+    } else {
+      const r = spawnSync(watch.command[0], watch.command.slice(1), {
+        input: JSON.stringify(event),
+        encoding: 'utf8',
+        timeout: Number.isInteger(watch.timeoutMs) && watch.timeoutMs > 0 ? watch.timeoutMs : DEFAULT_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+      });
+      const out = lastJsonLine(r.stdout);
+      record = r.error || r.status !== 0 || typeof out?.status !== 'string' ? { status: 'failed', error: failure(r) } : out;
+    }
   } catch (e) {
     record = { status: 'failed', error: String(e.message).slice(0, 200) };
   }

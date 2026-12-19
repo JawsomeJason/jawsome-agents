@@ -71,7 +71,7 @@ Each start appends one line to `~/.config/orca-mode/start-watch.jsonl`, or to th
 }
 ```
 
-`status` is `ok`, `error`, `timeout`, `no-key`, `sdk-missing` (step 1 was skipped) or `failed`, and every status except `ok` carries no `jev`, `confidence` or `agree`. `error` and `failed` add an `error` text. `kind` is `null` when the start named no kind. Count agreement with `jq -s 'map(select(.status=="ok")) | group_by(.agree.both) | map({both: .[0].agree.both, n: length})' ~/.config/orca-mode/start-watch.jsonl`.
+`status` is `ok`, `error`, `timeout`, `no-key`, `sdk-missing` (step 1 was skipped), `skipped` (the table pick was not among the choices, as with a hand-passed model) or `failed` (the watcher exited non-zero or was killed after `timeoutMs`). Only `ok` carries `jev`, `confidence` and `agree`. Every other status except `no-key` and `sdk-missing` adds an `error` text. `kind` is `null` when the start named no kind. Count agreement with `jq -s 'map(select(.status=="ok")) | group_by(.agree.both) | map({both: .[0].agree.both, n: length})' ~/.config/orca-mode/start-watch.jsonl`.
 
 ## What it needs and costs
 

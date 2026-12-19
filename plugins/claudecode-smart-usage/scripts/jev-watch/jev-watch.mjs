@@ -15,7 +15,7 @@ export function resolveKey(env = process.env, platform = process.platform, run =
   if (env.TYPESAFE_API_KEY) return env.TYPESAFE_API_KEY;
   if (platform !== 'darwin') return '';
   try {
-    return String(run('security', KEYCHAIN, { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] })).trim();
+    return String(run('security', KEYCHAIN, { encoding: 'utf8', timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'] })).trim();
   } catch {
     return '';
   }
@@ -34,7 +34,7 @@ export async function evaluate(event, { sdk, apiKey, budgetMs = BUDGET_MS }) {
         effort: choice('How much reasoning effort should the worker task described in `brief` get?', options(event.efforts)),
       },
     },
-    { signal: AbortSignal.timeout(budgetMs), timeout: budgetMs },
+    { timeout: budgetMs },
   );
   const jev = { model: answers.model.choice, effort: answers.effort.choice };
   const agree = { model: jev.model === event.table.model, effort: jev.effort === event.table.effort };
@@ -61,7 +61,7 @@ export async function main(event, { loadSdk = () => loadSdkFrom(SDK_DIR), key = 
   try {
     return await evaluate(event, { sdk, apiKey, budgetMs });
   } catch (e) {
-    const timedOut = e?.name === 'APITimeoutError' || e?.name === 'TimeoutError' || e?.name === 'AbortError';
+    const timedOut = e?.name === 'APITimeoutError';
     return { status: timedOut ? 'timeout' : 'error', error: `${e?.name ?? 'Error'}: ${String(e?.message ?? e).split(apiKey).join('***')}`.slice(0, 200) };
   }
 }

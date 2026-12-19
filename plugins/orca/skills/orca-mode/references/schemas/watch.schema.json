@@ -18,7 +18,7 @@
       "type": "object",
       "required": ["status", "ts", "kind", "table", "ms"],
       "properties": {
-        "status": { "type": "string", "description": "The watcher's own status, or failed when it exited non-zero, timed out or printed no JSON object." },
+        "status": { "type": "string", "description": "The watcher's own status; failed when it exited non-zero, timed out or printed no JSON object with a string status; skipped when the table pick was not in the choice set." },
         "error": { "type": "string", "description": "Why it failed, at most 200 characters." },
         "ts": { "type": "string", "format": "date-time" },
         "kind": { "type": ["string", "null"] },

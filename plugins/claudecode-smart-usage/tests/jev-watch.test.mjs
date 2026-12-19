@@ -69,7 +69,8 @@ test('jev watch: it pins the model, disables retries, sends the key to the clien
   assert.equal(request.questions.model.criteria['claude-sonnet-5-5'], null);
   assert.deepEqual(Object.keys(request.questions.effort.criteria), ['medium', 'high']);
   assert.deepEqual(request.state, { kind: 'build', brief: 'Build the card component.' });
-  assert.ok(options.signal instanceof AbortSignal);
+  assert.equal(options.timeout, 5000);
+  assert.equal(options.signal, undefined);
 });
 
 test('jev watch: an API error, a timeout, a missing key and a missing SDK each return a status and never throw', async () => {

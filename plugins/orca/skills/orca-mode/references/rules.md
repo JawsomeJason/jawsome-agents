@@ -62,7 +62,7 @@ The table's `startWatch` is `{ "command": [<argv>], "timeoutMs": <number> }`, wi
 }
 ```
 
-`models` holds the table's models plus `allowModels`, and never a barred model. The watcher prints one JSON line. `start` adds `ts`, `kind`, `table` and `ms`, and appends the result to `start-watch.jsonl`, in `~/.config/orca-mode/` or at `ORCA_MODE_WATCH_LOG`. A non-zero exit, a timeout or output that is not one JSON object becomes `{ "status": "failed", "error": "..." }`. A dry run and a start with no model or effort skip the watcher.
+`models` holds the table's models plus `allowModels`, and never a barred model. The watcher prints one JSON line. `start` adds `ts`, `kind`, `table` and `ms`, and appends the result to `start-watch.jsonl`, in `~/.config/orca-mode/` or at `ORCA_MODE_WATCH_LOG`. A non-zero exit, a timeout, or output that is not one JSON object with a string `status` becomes `{ "status": "failed", "error": "..." }`. A dry run and a start with no model or effort skip the watcher. A table pick that is not in `models` and `efforts`, such as a model passed by hand, logs `{ "status": "skipped" }` and runs nothing, since agreement with a choice that was never offered means nothing.
 
 ## Brief
 
