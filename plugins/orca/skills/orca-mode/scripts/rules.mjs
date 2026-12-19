@@ -16,6 +16,15 @@ export function loadConfig(path = CONFIG_PATH) {
   return { kinds: {}, briefMustInclude: [], headroom: {}, probes: {}, ...config };
 }
 
+export const BARRED_MODEL = 'fable';
+
+export function barredModelProblem(model, config) {
+  const id = String(model ?? '');
+  if (!id.toLowerCase().includes(BARRED_MODEL)) return null;
+  if ((Array.isArray(config.allowModels) ? config.allowModels : []).some((m) => String(m).toLowerCase() === id.toLowerCase())) return null;
+  return `--model ${id} is refused: the user bars the ${BARRED_MODEL} model family for every worker, subagent and reviewer unless they allow it for a given use. They allow it by adding the exact model ID to "allowModels" in the model table (${CONFIG_PATH}). Pick a model from the table.`;
+}
+
 export function stripHeredocs(text) {
   const out = [];
   let end = null;
@@ -178,6 +187,8 @@ export function checkStart(flags, { role, config, via, spec, overrides = {}, dyn
   } else if (!reuse && !overrides.model && Object.keys(config.kinds).length && !kindFor(config, flags['--model'], flags['--effort'])) {
     add('model-table', `--model ${flags['--model']} --effort ${flags['--effort']} is not a pair in the model table. Use one of: ${tableLine(config)}. If the user named this model, start through the wrapper with --override-model "<the user's words>".`);
   }
+  const barred = barredModelProblem(flags['--model'], config);
+  if (barred) add('model-barred', `${barred} --override-model does not lift this.`);
   if (helperRole && remote) {
     add('worker-remote', 'A worker cannot place work on another environment. Write the brief to a file and send it to your coordinator with `orchestration ask` ("Start this on <environment>: <brief path>"); the coordinator starts it there and nests it under you.');
   }

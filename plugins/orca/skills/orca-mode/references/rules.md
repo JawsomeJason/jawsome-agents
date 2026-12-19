@@ -36,6 +36,10 @@ Without `--environment local`, a start follows `ORCA_ENVIRONMENT` or a pairing c
 
 A start with no `--model` and `--effort` runs on the app default, which is neither the cheap model nor the strong one the task needs. A pair outside the table is usually a stale rule copied from an old brief. When the user names a model, `--override-model` records their words.
 
+## Barred model
+
+The user bars one model family for every worker, subagent and reviewer, unless they allow it for a given use. Left to memory, a coordinator passes the barred ID anyway, so the wrapper and the hook refuse it. The user allows a model by adding its exact ID to the table's `allowModels`; the match ignores case, and neither `--override-model` nor an agent can lift it. The `claudecode-smart-usage` plugin's `block-fable.py` hook applies the same list to subagent spawns and `claude --model` launches, reading the same table.
+
 ## Review model
 
 A review worker never runs on a model the table's `reviewNever` lists. The wrapper and the hook refuse a start on such a model when its `--kind` is `review`, or when its title or first two spec lines name a review (thermos, interrogate, review-pr, verifier, "review the" or "verify the"). `--override-model` does not lift this rule.

@@ -75,6 +75,7 @@ Each refusal names its rule and the fix. [Why each exists](references/rules.md).
 - `nest`: a new worktree is `new-child`, never `new-top-level`.
 - `worker-remote`: a worker never places work on another environment.
 - `primary-wrapper`: a coordinator starts primaries through the wrapper.
+- `model-barred`: no start on a barred model family unless the table's `allowModels` lists that exact model ID. `--override-model` does not lift it. [Why](references/rules.md#barred-model).
 - `review-model`, `pstack-pool`: no review start on a model the table's `reviewNever` lists, and none while the pstack model sheet lists such a model in a reviewer or judge pool. [Why](references/rules.md#review-model).
 - `brief`: the brief carries every line the table's `briefMustInclude` lists.
 - `helpers-released`: no `worker_done` while a helper is unreleased.
