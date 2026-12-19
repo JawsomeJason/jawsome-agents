@@ -186,6 +186,14 @@ export function isReviewStart(flags, { kind, spec }) {
   return REVIEW_WORDS.test([...titles, ...(spec ?? '').split('\n').filter((l) => l.trim()).slice(0, 2)].join('\n'));
 }
 
+const FIGMA_NODE = /\bfigma\b[^\n]{0,80}\b\d{2,}:\d{2,}\b|figma\.com\/[^\s)]*node-id=/i;
+const VISUAL_VALUE = /\bopacity\b[^\n]{0,20}\d|\bat 0?\.\d+|#[0-9a-f]{3,8}\b|\b\d+(\.\d+)?\s?(px|rem)\b/i;
+const FIGMA_READ = /\bfile [A-Za-z0-9]{15,}|figma\.com\/(design|file)\/[A-Za-z0-9]{15,}|\b(get_design_context|get_metadata|get_variable_defs|use_figma|mcp__[a-z_-]*figma)/i;
+
+export function figmaValuesUnread(spec) {
+  return FIGMA_NODE.test(spec) && VISUAL_VALUE.test(spec) && !FIGMA_READ.test(spec);
+}
+
 export function checkStart(flags, { role, config, via, spec, overrides = {}, dynamic = false, kind, pstackModels = '', bot = null }) {
   const problems = [];
   const add = (rule, message) => problems.push({ rule, message });
@@ -235,6 +243,9 @@ export function checkStart(flags, { role, config, via, spec, overrides = {}, dyn
   if (!reuse && spec != null && must.length) {
     const missing = must.filter((s) => !spec.includes(s));
     if (missing.length) add('brief', `The brief is missing required text: ${missing.join(', ')}. Rebuild it from the current rules before you start the worker.`);
+  }
+  if (!reuse && spec != null && figmaValuesUnread(spec)) {
+    add('figma-values', 'The brief names a Figma node and quotes opacities, colors or sizes, but not the Figma file key or a Figma tool by name. Read the node yourself (get_design_context), then quote its values with the file key; or name the Figma tools the worker must call (get_design_context) and drop values you did not read. Values taken from a reviewer note are not a spec.');
   }
   return problems;
 }
