@@ -3,7 +3,7 @@
   { "query": "offload this to another agent, the bundle-size investigation, I don't want it eating this session's context", "should_trigger": true },
   { "query": "orchestrate the remaining four component migrations, one worker each, and report back when they're all in review", "should_trigger": true },
   { "query": "spawn helpers for thermos and interrogate on your branch before you push", "should_trigger": true },
-  { "query": "you're running in ~/orca/workspaces/web-sdks/badge-fix. pick up the task in your brief and get going", "should_trigger": true },
+  { "query": "you're running in ~/orca/workspaces/web-kit/badge-fix. pick up the task in your brief and get going", "should_trigger": true },
   { "query": "can we run the next two workers on the remote server instead of here? this laptop is swapping", "should_trigger": true },
   { "query": "my helper worktrees show up at the top of the sidebar instead of under my workspace, fix that", "should_trigger": true },
   { "query": "I'm done with my part and my two review helpers finished, send worker_done to the coordinator", "should_trigger": true },
