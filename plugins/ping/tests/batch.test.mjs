@@ -79,16 +79,18 @@ test("one search reads every field the plan needs, in the shape the plan has alw
   assert.deepEqual(p.checks, [{ name: "build", bucket: "pass" }, { name: "lint", bucket: "fail" }, { name: "ui", bucket: "pending" }]);
 });
 
+const SEARCH_AUTHORS = 3;
+
 test("the search asks for open, non-draft pull requests of the user in the configured repos", () => {
   const client = fakeClient();
   fetchPrs({ repos: ["example-org/web", "example-org/api"], config, client });
-  assert.equal(client.searches[0], "is:pr is:open draft:false (author:@me OR author:app/dependabot OR author:app/renovate) repo:example-org/web repo:example-org/api");
+  assert.deepEqual(client.searches, ["@me", "app/dependabot", "app/renovate"].map((a) => `is:pr is:open draft:false author:${a} repo:example-org/web repo:example-org/api`));
 });
 
 test("the dependency-bot authors in the search come from the config", () => {
   const client = fakeClient();
   fetchPrs({ repos: config.repos, config: { ...config, botAuthors: ["app/other"] }, client });
-  assert.equal(client.searches[0], "is:pr is:open draft:false (author:@me OR author:app/other) repo:example-org/web");
+  assert.deepEqual(client.searches, ["is:pr is:open draft:false author:@me repo:example-org/web", "is:pr is:open draft:false author:app/other repo:example-org/web"]);
 });
 
 test("the review decision, the ready time and a bot-opened thread are read", () => {
@@ -114,7 +116,7 @@ test("the call count does not grow with the number of pull requests", () => {
     return client.calls;
   });
   assert.equal(counts[0], counts[1]);
-  assert.equal(counts[0], 2);
+  assert.equal(counts[0], SEARCH_AUTHORS + 1);
 });
 
 test("a second page of search results costs one more call, not one per pull request", () => {
@@ -123,7 +125,7 @@ test("a second page of search results costs one more call, not one per pull requ
   const client = fakeClient({ pages: [first, second] });
   const prs = fetchPrs({ repos: config.repos, config, client });
   assert.equal(prs.length, 101);
-  assert.equal(client.calls, 4);
+  assert.equal(client.calls, 2 * SEARCH_AUTHORS + 2);
 });
 
 test("a stack parent comes from the batch, and only a base outside it costs a lookup", () => {
