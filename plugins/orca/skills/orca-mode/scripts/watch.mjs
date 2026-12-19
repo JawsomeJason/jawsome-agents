@@ -68,3 +68,23 @@ export function runStartWatch(config, { kind, model, effort, spec }, logPath = W
   } catch {}
   return line;
 }
+
+export function runStartPick(config, { title, spec, given, fallback }, logPath = WATCH_LOG) {
+  const cmd = config.startPick?.command;
+  if (!Array.isArray(cmd) || !cmd.length || !spec || (given.model && given.effort)) return null;
+  const input = { job: spec.slice(0, SPEC_LIMIT), caller: process.cwd(), for: title, given, fallback: fallback && { model: fallback.model, effort: fallback.effort } };
+  const r = spawnSync(cmd[0], cmd.slice(1), {
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    timeout: Number.isInteger(config.startPick.timeoutMs) && config.startPick.timeoutMs > 0 ? config.startPick.timeoutMs : DEFAULT_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  });
+  const out = lastJsonLine(r.stdout);
+  if (!r.error && r.status === 0 && typeof out?.model === 'string' && typeof out?.effort === 'string') return out;
+  const line = { status: 'pick-failed', error: failure(r), ts: new Date().toISOString(), for: title, fallback: input.fallback ?? null };
+  try {
+    mkdirSync(dirname(logPath), { recursive: true });
+    appendFileSync(logPath, `${JSON.stringify(line)}\n`);
+  } catch {}
+  return null;
+}

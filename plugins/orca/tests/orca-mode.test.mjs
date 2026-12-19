@@ -39,7 +39,7 @@ function scratch({ workers = [], worktrees = [WT('me')], hosts = [], setups = {}
   return { dir, state, config };
 }
 
-const envOf = (s) => ({ ...process.env, ORCA_MODE_ORCA: FAKE, FAKE_ORCA_STATE: s.state, ORCA_MODE_CONFIG: s.config, ORCA_MODE_PORTS: join(s.dir, 'ports.json'), ORCA_MODE_WATCH_LOG: join(s.dir, 'start-watch.jsonl'), ORCA_BOTS_DIR: join(realpathSync(s.dir), 'bots'), ORCA_BOT_MODELS: join(s.dir, 'bot-models.json') });
+const envOf = (s) => ({ ...process.env, ORCA_MODE_ORCA: FAKE, FAKE_ORCA_STATE: s.state, ORCA_MODE_CONFIG: s.config, ORCA_MODE_PORTS: join(s.dir, 'ports.json'), ORCA_MODE_WATCH_LOG: join(s.dir, 'start-watch.jsonl') });
 
 function run(s, args, { input, handle, cwd } = {}) {
   const env = envOf(s);
@@ -122,52 +122,6 @@ test('worker_done is refused while a helper is unreleased and allowed after rele
   assert.match(hook(s, done, ME), /\[helpers-released\].*h1/);
   const s2 = scratch({ workers: [...asWorker(), { ...helper, terminalState: 'released' }] });
   assert.equal(hook(s2, done, ME), null);
-});
-
-function botScratch(pick) {
-  const s = scratch();
-  const cwd = join(realpathSync(s.dir), 'bots', 'reviewer', 'sub');
-  mkdirSync(cwd, { recursive: true });
-  if (pick) writeFileSync(join(s.dir, 'bot-models.json'), JSON.stringify({ bots: { reviewer: pick } }));
-  return { s, cwd };
-}
-const PICK = { name: 'Reviewer', model: 'model-pick', effort: 'xhigh', rule: 'r', runs: 1 };
-const startDry = (s, cwd, ...args) => run(s, ['start', '--dry-run', '--json', ...args, '--', '--spec', 'x', '--agent', 'a'], { cwd });
-
-test('a bot caller starts workers on its pick and the kind is ignored', () => {
-  const { s, cwd } = botScratch(PICK);
-  const doc = JSON.parse(startDry(s, cwd, '--kind', 'build').out);
-  const cmd = doc.command.join(' ');
-  assert.ok(cmd.includes('--model model-pick') && cmd.includes('--effort xhigh') && !cmd.includes('model-large'));
-});
-
-test('a bot caller passing a model or effort that differs from its pick is refused, naming Harness', () => {
-  const { s, cwd } = botScratch(PICK);
-  for (const extra of [['--model', 'model-large'], ['--effort', 'low']]) {
-    const r = run(s, ['start', '--dry-run', '--json', '--', '--spec', 'x', '--agent', 'a', ...extra], { cwd });
-    assert.equal(r.code, 2);
-    const msg = JSON.parse(r.out).message;
-    assert.ok(msg.includes('[bot-pick]') && msg.includes('model-pick') && msg.includes('Harness owns'));
-  }
-  const same = run(s, ['start', '--dry-run', '--json', '--', '--spec', 'x', '--agent', 'a', '--model', 'model-pick', '--effort', 'xhigh'], { cwd });
-  assert.equal(same.code, 0);
-});
-
-test('a bot pick on the Fable model is refused', () => {
-  const { s, cwd } = botScratch({ ...PICK, model: 'claude-fable-5-2' });
-  const r = run(s, ['start', '--dry-run', '--json', '--', '--spec', 'x', '--agent', 'a'], { cwd });
-  assert.equal(r.code, 2);
-  assert.ok(JSON.parse(r.out).message.includes('[model-barred]'));
-});
-
-test('a caller outside the bots folder, or with no pick file, keeps the kind table', () => {
-  const { s, cwd } = botScratch(PICK);
-  const plain = JSON.parse(startDry(s, s.dir, '--kind', 'build').out);
-  assert.ok(plain.command.join(' ').includes('--model model-large'));
-  const noFile = botScratch(null);
-  const missing = JSON.parse(startDry(noFile.s, noFile.cwd, '--kind', 'build').out);
-  assert.ok(missing.command.join(' ').includes('--model model-large'));
-  assert.equal(run(noFile.s, ['start', '--dry-run', '--json', '--', '--spec', 'x', '--agent', 'a', '--model', 'model-medium', '--effort', 'high'], { cwd: noFile.cwd }).code, 0);
 });
 
 test('the wrapper places a primary on a remote environment first, nested, with the remote repo id', () => {
@@ -647,4 +601,45 @@ test('start watch: it is off without a startWatch entry, on a dry run, and when 
   assert.equal(watchLines(watched).length, 0);
   assert.equal(runStartWatch({ startWatch: watcher(s.dir, 'w.mjs', 'console.log("{}");') }, { kind: 'build' }, join(s.dir, 'x.jsonl')), null);
   assert.equal(existsSync(join(s.dir, 'x.jsonl')), false);
+});
+
+function startPicking(picker, extra = [], kind = ['--kind', 'build']) {
+  const s = scratch({ table: { ...TABLE, startPick: picker(s0Dir()) } });
+  const r = run(s, ['start', '--here', ...kind, '--', '--spec', 'Build the card.', '--agent', 'a', ...extra]);
+  const log = existsSync(`${s.state}.log`) ? readFileSync(`${s.state}.log`, 'utf8') : '';
+  return { s, r, launch: log.split('\n').find((l) => l.includes('orchestration worker-start')) ?? '' };
+}
+const s0Dir = () => mkdtempSync(join(tmpdir(), 'pick-'));
+const pickOk = (dir) => watcher(dir, 'pick.mjs', 'console.log(JSON.stringify({ model: "model-small", effort: "high", sources: { model: "picked", effort: "picked" }, seen: event.job }));');
+
+test('start pick: a start without --model and --effort runs on the pick made from its brief', () => {
+  const { r, launch } = startPicking(pickOk);
+  assert.equal(r.code, 0, r.err);
+  assert.match(launch, /--model model-small/);
+  assert.match(launch, /--effort high/);
+});
+
+test('start pick: explicit --model and --effort win and skip the picker', () => {
+  const dir = s0Dir();
+  const marker = join(dir, 'ran');
+  const { r, launch } = startPicking(() => watcher(dir, 'mark.mjs', `process.getBuiltinModule('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x'); console.log('{}');`), ['--model', 'model-medium', '--effort', 'high']);
+  assert.equal(r.code, 0, r.err);
+  assert.match(launch, /--model model-medium --effort high|--effort high.*--model model-medium|--model model-medium.*--effort high/);
+  assert.equal(existsSync(marker), false);
+});
+
+test('start pick: a failed pick falls back to the --kind entry and is logged', () => {
+  const { s, r, launch } = startPicking((dir) => watcher(dir, 'fail.mjs', 'process.exit(1);'));
+  assert.equal(r.code, 0, r.err);
+  assert.match(launch, /--model model-large/);
+  assert.match(launch, /--effort medium/);
+  const line = watchLines(s).find((l) => l.status === 'pick-failed');
+  assert.deepEqual(line.fallback, { model: 'model-large', effort: 'medium' });
+});
+
+test('start pick: with no --kind, a failed pick refuses the start instead of running on a default', () => {
+  const { r, launch } = startPicking((dir) => watcher(dir, 'fail.mjs', 'process.exit(1);'), [], []);
+  assert.equal(r.code, 2);
+  assert.match(r.out + r.err, /model-effort/);
+  assert.equal(launch, '');
 });

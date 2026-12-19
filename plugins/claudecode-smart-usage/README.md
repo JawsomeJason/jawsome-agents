@@ -3,10 +3,11 @@
 A Claude Code plugin that spends reasoning effort where it pays. It does two things:
 
 - **Auto effort.** When you send a prompt, a mod asks TypeSafe's Jev judgment model which effort fits the task (`low`, `medium`, `high`, `xhigh` or `max`) and applies it to that turn.
-- **Deliberate subagents.** A hook blocks any subagent spawn that leaves out its model or effort, and answers with the model tiers and effort levels to pick from. A fork is exempt, since it always runs on the parent's model and effort.
+- **Picked subagents.** A hook sends each subagent call's description and prompt to the shared model pick and fills in the model and effort the call left out, so every subagent runs on an explicit pair. A model or effort the call names wins. When Jev fails or takes longer than 2.5 seconds, the hook fills `sonnet` and `medium`. It never blocks the call. A fork is exempt, since it always runs on the parent's model and effort.
+- **Shared model pick.** `scripts/model-pick/model-pick.mjs` asks Jev four questions about a job: how much reasoning it takes, whether it writes code, whether it reviews others' work and whether it speaks for the user. `decide()` maps the answers to a model and effort. Orca bots, orca-mode worker starts and the subagent hook all use it. Every pick appends one line to `model-picks.jsonl` in the Claude Code config folder, or to the file `MODEL_PICKS_LOG` names. The line holds the caller, what it picked for, the payload hash, Jev's model and answers, the pick, the rules version and the source of each value: `given`, `picked` or `fallback`.
 - **No Fable.** A second hook blocks a subagent spawn, and a `claude ... --model` launch in a shell command, that names a Fable model. To allow one, add its exact model ID to `allowModels` in the orca-mode model table, the file `ORCA_MODE_CONFIG` names or else `~/.config/orca-mode/models.json`. The table has no such key by default.
 
-`hooks/tiers.ts` is the one source for both: the effort levels the mod asks about and the model tiers the hook prints.
+`hooks/tiers.ts` holds the effort levels the mod asks about.
 
 - **Watch-only model check.** A script, `scripts/jev-watch/jev-watch.mjs`, asks Jev whether it agrees with the model and effort the orca-mode table picked for a worker, and logs the answer. It never blocks or changes a start. See [Watch worker model picks](#watch-worker-model-picks).
 
@@ -38,7 +39,7 @@ Set these in `/config`, or under `pluginConfigs` in your settings file.
 
 ### Your own tiers
 
-Copy the object in `hooks/tiers.ts` into a JSON file, edit the effort descriptions or the model tiers, and set `tiersFile` to its path. The mod reads `efforts` from it, and the hook reads both `efforts` and `models`. A file that can't be read or parsed falls back to `hooks/tiers.ts`.
+Copy the object in `hooks/tiers.ts` into a JSON file, edit the effort descriptions or the model tiers, and set `tiersFile` to its path. The mod reads `efforts` from it. A file that can't be read or parsed falls back to `hooks/tiers.ts`.
 
 ## Watch worker model picks
 
@@ -89,9 +90,8 @@ The mod API can rewrite the effort of each model request, but it has no call tha
 ```sh
 claude plugin validate plugins/claudecode-smart-usage
 claude plugin test plugins/claudecode-smart-usage             # the mod's engine tests
-bats plugins/claudecode-smart-usage/tests/require-agent-tier.bats
 bats plugins/claudecode-smart-usage/tests/block-fable.bats
-node --test 'plugins/claudecode-smart-usage/tests/*.test.mjs'   # the watcher
+node --test 'plugins/claudecode-smart-usage/tests/*.test.mjs'   # the watcher, the model pick and its hook
 bun plugins/claudecode-smart-usage/scripts/eval.ts            # live Jev picks for six reference prompts; needs the key
 ```
 

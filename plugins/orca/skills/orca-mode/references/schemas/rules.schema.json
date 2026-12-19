@@ -9,32 +9,124 @@
       "additionalProperties": {
         "type": "object",
         "required": ["model", "effort"],
-        "properties": { "model": { "type": "string" }, "effort": { "type": "string" }, "for": { "type": "string" } }
+        "properties": {
+          "model": { "type": "string" },
+          "effort": { "type": "string" },
+          "for": { "type": "string" }
+        }
       }
     },
-    "briefMustInclude": { "type": "array", "items": { "type": "string" }, "description": "Text every worker brief must contain." },
-    "stopLine": { "enum": ["green-draft", "ready", "merge"], "description": "How far any agent may move a PR. The hook refuses gh calls past it. Default green-draft." },
-    "allowModels": { "type": "array", "items": { "type": "string" }, "description": "Exact model IDs (case-insensitive) the user allows although their family is barred. Absent by default. Read by the start check and by the claudecode-smart-usage block-fable hook." },
-    "startWatch": { "type": "object", "required": ["command"], "properties": { "command": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Argv of a watcher run before each worker start." }, "timeoutMs": { "type": "integer", "minimum": 1, "description": "Kill the watcher after this many milliseconds. Default 6000, also used for any other value." } }, "description": "Optional watcher. Its result is logged and never blocks the start." },
-    "reviewNever": { "type": "array", "items": { "type": "string" }, "description": "Model names (substring, case-insensitive) a review worker never runs on. Refused on a review start, even with --override-model, and in a reviewer or judge pool of the pstack model sheet. Default none." },
-    "stopLineTrial": { "type": "array", "items": { "type": "string", "pattern": "^[^/]+/[^/#]+#\\d+$" }, "description": "owner/repo#number entries. Ready and merge calls on exactly these PRs pass the stop line; a call whose PR number cannot be read stays blocked." },
-    "stopLineExempt": { "type": "array", "items": { "type": "string" }, "description": "owner/ or owner/repo prefixes the stop line does not cover." },
+    "briefMustInclude": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Text every worker brief must contain."
+    },
+    "stopLine": {
+      "enum": ["green-draft", "ready", "merge"],
+      "description": "How far any agent may move a PR. The hook refuses gh calls past it. Default green-draft."
+    },
+    "allowModels": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Exact model IDs (case-insensitive) the user allows although their family is barred. Absent by default. Read by the start check and by the claudecode-smart-usage block-fable hook."
+    },
+    "startPick": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "description": "Argv of a picker that reads {job, caller, for, given, fallback} on stdin and prints {model, effort, sources}."
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Kill the picker after this many milliseconds. Default 6000."
+        }
+      },
+      "description": "Optional model picker for starts that leave out --model or --effort. When it fails, the start falls back to the --kind entry."
+    },
+    "startWatch": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "description": "Argv of a watcher run before each worker start."
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Kill the watcher after this many milliseconds. Default 6000, also used for any other value."
+        }
+      },
+      "description": "Optional watcher. Its result is logged and never blocks the start."
+    },
+    "reviewNever": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Model names (substring, case-insensitive) a review worker never runs on. Refused on a review start, even with --override-model, and in a reviewer or judge pool of the pstack model sheet. Default none."
+    },
+    "stopLineTrial": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^/]+/[^/#]+#\\d+$" },
+      "description": "owner/repo#number entries. Ready and merge calls on exactly these PRs pass the stop line; a call whose PR number cannot be read stays blocked."
+    },
+    "stopLineExempt": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "owner/ or owner/repo prefixes the stop line does not cover."
+    },
     "headroom": {
       "type": "object",
       "properties": {
-        "command": { "type": "string", "description": "Prints ok as its last line when the machine can take another session." },
-        "intervalSeconds": { "type": "number", "description": "Gap between the two readings." },
-        "environments": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Environment name or id to a local command that reads its headroom." }
+        "command": {
+          "type": "string",
+          "description": "Prints ok as its last line when the machine can take another session."
+        },
+        "intervalSeconds": {
+          "type": "number",
+          "description": "Gap between the two readings."
+        },
+        "environments": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Environment name or id to a local command that reads its headroom."
+        }
       }
     },
     "ports": {
       "type": "object",
       "properties": {
-        "range": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "[low, high] ports a lease may use. Default [6100, 6199]." },
-        "watch": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "[low, high] ports sweep inspects, widened to cover range. Default [6000, 6199]." },
-        "commands": { "type": "array", "items": { "type": "string" }, "description": "Process names sweep may stop. Default [\"node\"]." }
+        "range": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "[low, high] ports a lease may use. Default [6100, 6199]."
+        },
+        "watch": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "[low, high] ports sweep inspects, widened to cover range. Default [6000, 6199]."
+        },
+        "commands": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Process names sweep may stop. Default [\"node\"]."
+        }
       }
     },
-    "probes": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Name to a command that exits 0 when a service answers on that environment." }
+    "probes": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Name to a command that exits 0 when a service answers on that environment."
+    }
   }
 }
