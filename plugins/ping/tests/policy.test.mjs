@@ -81,6 +81,7 @@ test('an approved but blocked pull request still needs an owner-team member to a
   assert.deepEqual(ownerGaps(base, owners), ['ui-sme']);
   assert.deepEqual(ownerGaps({ ...base, latestReviews: [approved('alice'), approved('sam')] }, owners), []);
   assert.deepEqual(ownerGaps({ ...base, mergeStateStatus: 'CLEAN' }, owners), []);
+  assert.deepEqual(ownerGaps({ ...base, mergeStateStatus: 'BEHIND' }, owners), ['ui-sme']);
   assert.deepEqual(ownerGaps(base, { ...owners, requireCodeOwner: false }), []);
   const layout = { ...config, layouts: { C1: { groups: [{ team: 'org/ui' }, { team: 'org/ui-sme', subteam: 'S1' }] } } };
   const p = plan([pr(1, { author: 'releases', reviewDecision: 'APPROVED', latestReviews: [approved('alice')], ownerGaps: ['ui-sme'] })], [], layout);

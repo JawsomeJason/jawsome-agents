@@ -114,7 +114,8 @@ export function ownerTeams(codeOwners, files) {
 }
 
 export function ownerGaps(pr, { requireCodeOwner, codeOwners, members }) {
-  if (!requireCodeOwner || pr.mergeStateStatus !== 'BLOCKED') return [];
+  // Only CLEAN rules out a missing owner review: BEHIND, UNSTABLE and UNKNOWN come and go and must not drop the ask.
+  if (!requireCodeOwner || pr.mergeStateStatus === 'CLEAN') return [];
   const approvers = (pr.latestReviews ?? []).filter((r) => !r.bot && r.state === 'APPROVED' && isHuman(r.author, pr.author)).map((r) => r.author.toLowerCase());
   return ownerTeams(codeOwners, pr.files ?? []).filter((t) => !(members[t] ?? []).some((m) => approvers.includes(m.toLowerCase())));
 }
@@ -483,16 +484,19 @@ const PR_FIELDS = `id number title url isDraft state headRefName baseRefName mer
 
 const SEARCH = `query($q:String!,$after:String){search(query:$q,type:ISSUE,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{... on PullRequest{${PR_FIELDS}}}}}`;
 
+// One search per author: GitHub search returns nothing for a parenthesised `author:a OR author:b` group.
 function searchOpen(repos, client, config) {
-  const authors = ['@me', ...(config.botAuthors ?? BOT_AUTHORS)].map((a) => `author:${a}`).join(' OR ');
-  const q = `is:pr is:open draft:false (${authors}) ${repos.map((r) => `repo:${r}`).join(' ')}`;
-  const found = [];
-  for (let after; ; ) {
-    const { search } = client.graphql(SEARCH, after ? { q, after } : { q });
-    found.push(...search.nodes.filter((n) => n?.number));
-    if (!search.pageInfo.hasNextPage) return found;
-    after = search.pageInfo.endCursor;
+  const found = new Map();
+  for (const author of ['@me', ...(config.botAuthors ?? BOT_AUTHORS)]) {
+    const q = `is:pr is:open draft:false author:${author} ${repos.map((r) => `repo:${r}`).join(' ')}`;
+    for (let after; ; ) {
+      const { search } = client.graphql(SEARCH, after ? { q, after } : { q });
+      for (const n of search.nodes.filter((n) => n?.number)) found.set(`${n.repository.nameWithOwner}#${n.number}`, n);
+      if (!search.pageInfo.hasNextPage) break;
+      after = search.pageInfo.endCursor;
+    }
   }
+  return [...found.values()];
 }
 
 function fetchRefs(refs, client) {
@@ -597,7 +601,7 @@ function fillOwners(items, client) {
   const teams = new Map();
   const tryRead = (f) => { try { return f(); } catch { return null; } };
   for (const { pr } of items) {
-    if (pr.state !== 'OPEN' || pr.mergeStateStatus !== 'BLOCKED') continue;
+    if (pr.state !== 'OPEN' || pr.mergeStateStatus === 'CLEAN') continue;
     const key = `${pr.repo}\0${pr.baseBranch}`;
     if (!per.has(key)) {
       const rules = tryRead(() => client.rest(`repos/${pr.repo}/rules/branches/${pr.baseBranch}`)) ?? [];
